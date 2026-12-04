@@ -1,36 +1,25 @@
 {% extends "base.html" %}
-{% block entete %}Gestion des utilisateurs{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">Liste des groupes de droit</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Groupes de droits{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Liste des groupes de droit</h2>
+<a class="back-link" href="{% url 'users:index' %}"><i class="fa fa-arrow-left"></i> Gestion des clients</a>
+<section class="card">
+	<header class="card-head">
+		<div class="card-head__text"><h2>Groupes de droits</h2></div>
+		{% if perms.auth.add_group %}<a href="{% url 'users:createGroup' %}" class="btn btn-sm btn-primary"><i class="fa fa-plus"></i> Créer</a>{% endif %}
 	</header>
-	{% if perms.auth.add_group %}
-	<a href="{% url 'users:createGroup' %}" class="button"><i class="fa fa-plus-square"></i> Ajouter un groupe de droit</a><br><br>
-	{% endif %}
 	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Nom</th>
-					<th>Nombre de droits</th>
-					<th>Nombre d'utilisateurs</th>
-					<th>Administrer</th>
-				</tr>
-			</thead>
+		<table class="responsive">
+			<thead><tr><th>Nom</th><th class="num">Droits</th><th class="num">Membres</th><th></th></tr></thead>
 			<tbody>
 				{% for group in groups %}
 				<tr>
-					<td>{{ group.name }}</td>
-					<td>{{ group.permissions.count }}</td>
-					<td>{{ group.user_set.count }}</td>
-					<td><a href="{% url 'users:groupProfile' group.pk %}" class="button small"><i class="fa fa-eye"></i> Voir</a> {% if perms.auth.change_group %}<a href="{% url 'users:editGroup' group.pk %}" class="button small"><i class="fa fa-pencil-alt"></i> Éditer</a> {% endif %}{% if perms.auth.delete_group %}<form method="post" action="{% url 'users:deleteGroup' group.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
+					<td class="cell-title"><a href="{% url 'users:groupProfile' group.pk %}">{{ group.name }}</a></td>
+					<td class="num" data-label="Droits">{{ group.permissions.count }}</td>
+					<td class="num" data-label="Membres">{{ group.user_set.count }}</td>
+					<td class="actions">{% if perms.auth.change_group %}<a href="{% url 'users:editGroup' group.pk %}" class="btn btn-sm"><i class="fa fa-pencil-alt"></i> Modifier</a> {% endif %}{% if perms.auth.delete_group %}<form method="post" action="{% url 'users:deleteGroup' group.pk %}" class="post-link" onsubmit="return confirm(&quot;Supprimer le groupe {{ group.name }} ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
 				</tr>
+				{% empty %}
+				<tr><td colspan="4" class="empty">Aucun groupe.</td></tr>
 				{% endfor %}
 			</tbody>
 		</table>

@@ -1,84 +1,54 @@
 {% extends "base.html" %}
-{% block entete %}Gestion des utilisateurs{% endblock %}
+{% block entete %}Groupe {{ group.name }}{% endblock %}
 {% block navbar %}
 <ul>
-	<li><a href="#first">Général</a></li>
-	<li><a href="#second">Droits</a></li>
-	<li><a href="#third">Utilisateurs</a></li>
+	<li><a href="#droits">Droits</a></li>
+	<li><a href="#membres">Membres</a></li>
 </ul>
 {% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Général</h2>
+<a class="back-link" href="{% url 'users:groupsIndex' %}"><i class="fa fa-arrow-left"></i> Groupes de droits</a>
+<section class="card">
+	<header class="card-head">
+		<div class="card-head__text"><h2>{{ group.name }}</h2><p>{{ group.permissions.count }} droit{{ group.permissions.count|pluralize }} · {{ group.user_set.count }} membre{{ group.user_set.count|pluralize }}</p></div>
 	</header>
-	<div class="row">
-		<div class="12u">
-			Nom : {{ group.name }}
-		</div>
-	</div>
-	<br>
-	<div class="row">
-		{% if perms.auth.change_group %}
-		<div class="6u">
-			<a class="button" href="{% url 'users:editGroup' group.pk %}"><i class="fa fa-pencil-alt"></i> Éditer</a>
-		</div>
-		{% endif %}
-		{% if perms.auth.delete_group %}
-		<div class="6u">
-			<form method="post" action="{% url 'users:deleteGroup' group.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button"><i class="fa fa-trash"></i> Supprimer</button></form>
-		</div>
-		{% endif %}
+	<div class="btn-row">
+		{% if perms.auth.change_group %}<a class="btn btn-primary" href="{% url 'users:editGroup' group.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a>{% endif %}
+		{% if perms.auth.delete_group %}<form method="post" action="{% url 'users:deleteGroup' group.pk %}" class="post-link" onsubmit="return confirm(&quot;Supprimer ce groupe ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-danger"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}
 	</div>
 </section>
-<section id="second" class="main">
-	<header class="major">
-		<h2>Droits</h2>
-	</header>
+<section class="card" id="droits">
+	<header class="card-head"><div class="card-head__text"><h2>Droits</h2></div></header>
 	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Nom</th>
-					<th>Description</th>
-					<th>Administrer</th>
-				</tr>
-			</thead>
+		<table class="responsive">
+			<thead><tr><th>Description</th><th>Code</th><th></th></tr></thead>
 			<tbody>
 			{% for perm in group.permissions.all %}
 			<tr>
-				<td>{{perm.codename}}</td>
-				<td>{{perm.name}}</td>
-				<td><form method="post" action="{% url 'users:removeRight' group.pk perm.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer le retrait ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-minus-square"></i> Enlever le droit</button></form></td>
+				<td class="cell-title">{{ perm.name }}</td>
+				<td data-label="Code"><code>{{ perm.codename }}</code></td>
+				<td class="actions">{% if perms.auth.change_group %}<form method="post" action="{% url 'users:removeRight' group.pk perm.pk %}" class="post-link" onsubmit="return confirm(&quot;Retirer ce droit du groupe ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-minus"></i> Retirer</button></form>{% endif %}</td>
 			</tr>
+			{% empty %}
+			<tr><td colspan="3" class="empty">Aucun droit.</td></tr>
 			{% endfor %}
 			</tbody>
 		</table>
 	</div>
 </section>
-<section id="third" class="main">
-	<header class="major">
-		<h2>Utilisateurs</h2>
-	</header>
-	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Nom d'utilisateur</th>
-					<th>Profil</th>
-					<th>Administrer</th>
-				</tr>
-			</thead>
-			<tbody>
-				{% for user in group.user_set.all %}
-				<tr>
-					<td><a href="{% url 'users:profile' user.pk %}">{{user}}</a></td>
-					<td><a class="button small" href="{% url 'users:profile' user.pk %}"><i class="fa fa-user"></i> Profil</a></td>
-					<td><form method="post" action="{% url 'users:removeUser' group.pk user.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer le retrait ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-minus-square"></i> Retirer</button></form></td>
-				</tr>
-				{% endfor %}
-			</tbody>
-		</table>
-	</div>
+<section class="card" id="membres">
+	<header class="card-head"><div class="card-head__text"><h2>Membres</h2></div></header>
+	<ul class="action-list">
+		{% for user in group.user_set.all %}
+		<li>
+			<div class="row-flex" style="flex-wrap:nowrap">
+				<a href="{% url 'users:profile' user.pk %}" style="flex:1; min-width:0"><span class="action-list__text">{{ user }}</span></a>
+				{% if perms.auth.change_user %}<form method="post" action="{% url 'users:removeUser' group.pk user.pk %}" class="post-link" onsubmit="return confirm(&quot;Retirer {{ user.username }} du groupe ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger">Retirer</button></form>{% endif %}
+			</div>
+		</li>
+		{% empty %}
+		<li class="empty">Aucun membre.</li>
+		{% endfor %}
+	</ul>
 </section>
 {% endblock %}

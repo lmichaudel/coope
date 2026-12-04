@@ -1,31 +1,28 @@
 {% extends 'base.html' %}
-{% block entete %}{{form_title}}{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">{{form_title}}</a></li>
-</ul>
-{% endblock %}
+{% load static %}
+{% block entete %}Connexion{% endblock %}
+{% block footer %}{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>{{form_title}}</h2>
-		<p>{{form_p}}</p>
-	</header>
-	<section>
-		<form action="" method="post">
-			{% csrf_token %}
-			{{ form }}
-			<br>
-			{{ extra_html | safe }}<br><br>
-			<button type="submit"><i class="fa fa-{{form_button_icon}}"></i> {{form_button}}</button>
-		</form>
-	</section>
-    Si vous avez perdu votre mot de passe : <a href="{% url 'password_reset' %}">mot de passe oublié</a>.
-</section>
-{% if extra_css %}
-<style>
-{{extra_css}}
-</style>
-{% endif %}
-{{form.media}}
+<div class="auth">
+	<div class="auth__box">
+		<div class="auth__logo"><span class="auth__logo-plate"><img src="{% static 'Images/coope.png' %}" alt="Coopé Technopôle Metz"></span></div>
+		<section class="card">
+			<header class="card-head">
+				<div class="card-head__text">
+					<h2>Bienvenue à la Coopé</h2>
+					<p>Connectez-vous pour accéder à votre compte.</p>
+				</div>
+			</header>
+			<form action="" method="post" class="form-auto">
+				{% csrf_token %}
+				<input type="hidden" name="next" value="{{ request.GET.next }}">
+				{{ form }}
+				<div class="form-actions">
+					<button type="submit" class="btn btn-primary btn-lg btn-block"><i class="fa fa-sign-in-alt"></i> Se connecter</button>
+				</div>
+			</form>
+			<p class="text-small muted" style="margin-top:1rem; text-align:center">Mot de passe perdu ? <a href="{% url 'password_reset' %}">Réinitialiser mon mot de passe</a></p>
+		</section>
+	</div>
+</div>
 {% endblock %}

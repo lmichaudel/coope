@@ -1,39 +1,31 @@
 {% extends "base.html" %}
-{% block entete %}Gestion des utilisateurs{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">Liste des utilisateurs</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Clients{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Liste des utilisateurs</h2>
+<a class="back-link" href="{% url 'users:index' %}"><i class="fa fa-arrow-left"></i> Gestion des clients</a>
+<section class="card">
+	<header class="card-head">
+		<div class="card-head__text"><h2>Tous les clients</h2><p>{{ users|length }} compte{{ users|length|pluralize }}</p></div>
+		{% if perms.auth.add_user %}<a class="btn btn-sm btn-primary" href="{% url 'users:createUser' %}"><i class="fa fa-user-plus"></i> Créer</a>{% endif %}
 	</header>
-	<a class="button" href="{% url 'users:createUser' %}"><i class="fa fa-user-plus"></i> Créer un utilisateur</a><br><br>
-	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Utilisateur</th>
-					<th>Profil</th>
-					{% if perms.auth.change_user %}
-					<th>Activer / Désactiver</th>
-					{% endif %}
-				</tr>
-			</thead>
-			<tbody>
-				{% for user in users %}
-				<tr>
-					<td><a href="{% url 'users:profile' user.pk %}">{{user}}</a></td>
-					<td><a class="button small" href="{% url 'users:profile' user.pk %}"><i class="fa fa-user"></i> Profil</a></td>
-					{% if perms.auth.change_user %}
-					<td><form method="post" action="{% url 'users:switchActivateUser' user.pk %}" class="post-link">{% csrf_token %}<button type="submit" class="button small">{% if user.is_active %}<i class="fa fa-times-circle"></i> Désactiver{% else %}<i class="fa fa-check-circle"></i> Activer{% endif %}</button></form></td>
-					{% endif %}
-				</tr>
-				{% endfor %}
-			</tbody>
-		</table>
-	</div>
+	<input type="search" id="filter-users" placeholder="Filtrer par nom…" aria-label="Filtrer la liste" style="margin-bottom:.75rem">
+	<ul class="action-list" id="users-list">
+		{% for user in users %}
+		<li data-search="{{ user.username|lower }} {{ user.first_name|lower }} {{ user.last_name|lower }}">
+			<div class="row-flex" style="flex-wrap:nowrap">
+				<a href="{% url 'users:profile' user.pk %}" style="flex:1; min-width:0">
+					<span class="avatar" style="width:36px; height:36px; font-size:.9rem">{{ user.first_name|default:user.username|first }}</span>
+					<span class="action-list__text">{{ user }}{% if not user.is_active %} <span class="badge badge-danger">Désactivé</span>{% endif %}</span>
+				</a>
+				{% if perms.auth.change_user %}<form method="post" action="{% url 'users:switchActivateUser' user.pk %}" class="post-link"{% if user.is_active %} onsubmit="return confirm('Désactiver le compte de {{ user.username|escapejs }} ? Il ne pourra plus se connecter ni commander.');"{% endif %}>{% csrf_token %}<button type="submit" class="btn btn-sm">{{ user.is_active|yesno:"Désactiver,Activer" }}</button></form>{% endif %}
+			</div>
+		</li>
+		{% endfor %}
+	</ul>
 </section>
+<script>
+	$("#filter-users").on("input", function () {
+		var q = this.value.trim().toLowerCase();
+		$("#users-list > li").each(function () { this.hidden = q && this.dataset.search.indexOf(q) === -1; });
+	});
+</script>
 {% endblock %}

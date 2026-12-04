@@ -1,305 +1,237 @@
 {% extends "base.html" %}
-{% load static %}
-{% load users_extra %}
-{% block entete %}{% if self %}Mon Profil{% else %}Profil de {{user}}{% endif %}{%endblock%}
+{% load static vip %}
+{% block entete %}{% if self %}Mon profil{% else %}Profil de {{ user.username }}{% endif %}{% endblock %}
 
-{% block navbar %}
-<ul>
-	<li><a href="#first">{% if self %}Mes informations {% else %} Informations {% endif %}</a>
-	</li>
-	<li><a href="#second">{% if self %}Mes dernières consommations {% else %} Dernières consommations {% endif %}</a>
-	</li>
-	<li><a href="#third">{% if self %}Mes derniers rechargements{% else %}Derniers rechargements {% endif %}</a>
-	</li>
-	<li><a href="#fourth">{% if self %} Mes cotisations {% else %} Cotisations {% endif %}</a></li>
-	<li><a href="#fifth">{% if self %} Mes accès gracieux {% else %} Accès gracieux {% endif %}</a></li>
-	<li><a href="#sixth">{% if self %} Mes banissements {% else %} Banissements {% endif %}</a></li>
-</ul>
-{% endblock %}
+{% block subnav %}{% endblock %}
+
 {% block content %}
-<section id="first" class="main">
-	<div class="content">
-		<header class="major">
-			<h2>{% if self %} Mes informations {% else %} Informations {% endif %}</h2>
-		</header>
-		<div class="row">
-			<div class="12u">
-				<ul class="alt" id="informationsClient">
-					<li>
-						<b>Nom : </b>{{user.last_name}}<span class="tabulation">
-						<b>Prénom : </b>{{user.first_name}}</span><span class="tabulation">
-						<b>École : </b>{{user.profile.school}}</span>
-					</li>
-					<li><b>Nom d'utilisateur : </b>{{user.username}}<span class="tabulation">
-						<b>Adresse mail: </b> {{user.email}}</span>
-					</li>
-					<li>
-						<b>Date inscription : </b>{{user.date_joined}}<span class="tabulation">
-						<b>Fin de cotisation: </b> {{user.profile.cotisationEnd|default:"Aucune cotisation"}}</span>
-					</li>
-					<li><b>Solde : </b>{{user.profile.balance}} €<span class="tabulation">
-						<b>Crédit : </b>{{user.profile.credit}} €</span><span class="tabulation">
-						<b>Débit : </b>{{user.profile.debit}} €</span><span class="tabulation">
-						<b>Débit direct : </b>{{user.profile.direct_debit}}</b></span>
-					</li>
-					<li><b>Groupe(s) : </b>{{user.groups.all|join:", "}}</li>
-					<li>
-						<b>Position au classement : </b>{{user.profile.rank}}<span class="tabulation">
-						<b>Quantité d'alcool ingérée : </b>{{user.profile.alcohol | floatformat:"-2"}} kg</span><span class="tabulation">
-						<b>Nombre de pinte(s) non rendue(s) : </b> {{ user.pintes_owned_currently.count }} </span>
-					</li>
-				</ul>
-			</div>
-			<div class="12u">
-				<ul class="alt">
-					<li>
-						{% if self or perms.users.change_user %}
-						<span><a href="{% url 'users:editUser' user.pk %}"><i class="fa fa-pencil-alt"></i> Modifier {{self | yesno:"mes,les"}} informations</a></span>
-						{% endif %}
-						{% if self %}
-						<span class="tabulation"><a href="{% url 'users:editPassword' user.pk %}"><i class="fa fa-user-lock"></i> Changer mon mot de passe</a></span>
-						{% endif %}
-						{% if perms.users.can_change_user_perm %}
-						<span class="tabulation"><a href="{% url 'users:editGroups' user.pk %}"><i class="fa fa-layer-group"></i> Changer les groupes</a></span>
-						{% endif %}
-						{% if perms.auth.change_user %}
-						<span class="tabulation"><form method="post" action="{% url 'users:switchActivateUser' user.pk %}" class="post-link">{% csrf_token %}<button type="submit" class="link-button"><i class="fa fa-check-circle"></i> {{ user.is_active | yesno:"Désa,A"}}ctiver</button></form></span>
-						{% endif %}
-						{% if perms.auth.view_user %}
-						<span class="tabulation"><a href="{% url 'users:genUserInfos' user.pk %}"><i class="fa fa-id-card"></i> Générer les informations</a></span>
-						{% endif %}
-					</li>
-				</ul>
-			</div>
+{% if self %}{% global_message as quote %}{% if quote %}<div class="alert"><i class="fa fa-quote-left"></i> {{ quote }}</div>{% endif %}{% endif %}
+<section class="card" id="infos">
+	<div class="row-flex" style="gap:.9rem; margin-bottom:1rem">
+		<span class="avatar" style="width:56px; height:56px; font-size:1.4rem">{{ user.first_name|default:user.username|first }}</span>
+		<div style="flex:1; min-width:0">
+			<h1 style="margin:0; font-size:1.3rem">{{ user.first_name }} {{ user.last_name }}</h1>
+			<div class="muted">@{{ user.username }}</div>
 		</div>
 	</div>
-	<section class="row uniform">
-			<canvas id="myChart" width="2000px" height="2000px"></canvas>
-			<script src="{% static 'chart.min.js' %}"></script>
-			<script src="{% static 'randomColor.js' %}"></script>
-			<script>
-			var ctx = document.getElementById("myChart").getContext('2d');
-			var bgColor = randomColor({count: {{products|length}}});
-			var myChart = new Chart(ctx, {
-				type: 'pie',
-				data: {
-					labels: [{% for p in products %}"{{p}}", {% endfor %}],
-					datasets: [{
-						label: '# of Votes',
-						data: [{% for q in quantities %}{{q}}, {% endfor %}],
-						backgroundColor: bgColor
-					}]
-				},
-				options: {
-					scales: {
-						yAxes: [{
-							ticks: {
-								beginAtZero:true
-							}
-						}]
-					}
-				}
-			});
-			</script>
-	</section>
-</section>
-<section id="second" class="main">
-	<header class="major">
-		<h2>{{self | yesno:"Mes dernières,Dernières"}} consommations</h2>
-		<p>(Affichage des 10 dernières entrées : <a href="{% url 'users:allConsumptions' user.pk 1 %}">Voir toutes les entrées</a>)</p>
-	</header>
-	<section id="transactions">
-		<div class="table-wrapper">
-			<table>
-				<thead id="headTransaction">
-					<tr>
-						<th>Produit</th>
-						<th>Quantité</th>
-						<th>Montant</th>
-						<th>Type de Paiement</th>
-						<th>Date</th>
-						<th>Annuler</th>
-					</tr>
-				</thead>
-				<tbody id="bodyTransaction">
-					{% for c in lastConsumptions %}
-					<tr>
-						<td>{% if perms.gestion.view_product %}<a href="{% url 'gestion:productProfile' c.product.pk %}">{{ c.product.name }}</a>{% else %}{{c.product}}{% endif %}</td>
-						<td>{{c.quantity}}</td>
-						<td>{{c.amount}} €</td>
-						<td>{{c.paymentMethod}}</td>
-						<td>{{c.date}}</td>
-						<td>{% if perms.gestion.delete_consumptionhistory %}<form method="post" action="{% url 'gestion:cancelConsumption' c.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer l&#39;annulation ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-times"></i> Annuler</button></form>{% endif %}</td>
-					</tr>
-					{%endfor%}
-				</tbody>
-			</table>
-		</div>
-	</section>
-</section>
-<section id="secondbis" class="main">
-	<header class="major">
-		<h2>{{self | yesno:"Mes derniers,Derniers"}} menus</h2>
-		<p>(Affichage des 5 dernières entrées : <a href="{% url 'users:allMenus' user.pk 1 %}">Voir toutes les entrées</a>)</p>
-	</header>
-	<section id="transactions">
-		<div class="table-wrapper">
-			<table>
-				<thead id="headTransaction">
-					<tr>
-						<th>Menu</th>
-						<th>Quantité</th>
-						<th>Montant</th>
-						<th>Type de Paiement</th>
-						<th>Date</th>
-						<th>Annuler</th>
-					</tr>
-				</thead>
-				<tbody id="bodyTransaction">
-					{% for m in lastMenus %}
-					<tr>
-						<td>{{m.menu}}</td>
-						<td>{{m.quantity}}</td>
-						<td>{{m.amount}} €</td>
-						<td>{{m.paymentMethod}}</td>
-						<td>{{m.date}}</td>
-						<td>{% if perms.gestion.delete_menuhistory %}<form method="post" action="{% url 'gestion:cancelMenu' m.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer l&#39;annulation ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-times"></i> Annuler</button></form>{% endif %}</td>
-					</tr>
-					{%endfor%}
-				</tbody>
-			</table>
-		</div>
-	</section>
-</section>
-<section id="third" class="main">
-	<header class="major">
-		<h2>{{self | yesno:"Mes derniers,Derniers"}} rechargements</h2>
-		<p>(Affichage des 5 dernières entrées : <a href="{% url 'users:allReloads' user.pk 1 %}">Voir toutes les entrées</a>)</p>
-	</header>
-	<section>
-		<div class="table-wrapper">
-			<table>
-				<thead>
-					<tr>
-						<th>Montant</th>
-						<th>Type de Rechargement</th>
-						<th>Date</th>
-						{% if perms.gestion.delete_reload %}
-						<th>Annuler</th>
-						{% endif %}
-					</tr>
-				</thead>
-				<tbody>
-					{% for reload in reloads %}
-					<tr>
-						<td>{{reload.amount}} €</td>
-						<td>{{reload.PaymentMethod}}</td>
-						<td>{{reload.date}}</td>
-						{% if perms.gestion.delete_reload %}
-						<th><form method="post" action="{% url 'gestion:cancelReload' reload.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer l&#39;annulation ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-times"></i> Annuler</button></form></th>
-						{% endif %}
-					</tr>
-					{% endfor %}
-				</tbody>
-			</table>
-		</div>
-	</section>
-</section>
+	<div class="chips" style="margin-bottom:1rem">
+		{% if user.profile.is_adherent %}<span class="badge badge-success"><i class="fa fa-check"></i> Adhérent</span>{% else %}<span class="badge badge-warning">Non adhérent</span>{% endif %}
+		{% if not user.is_active %}<span class="badge badge-danger">Compte désactivé</span>{% endif %}
+		{% for group in user.groups.all %}<span class="badge">{{ group }}</span>{% endfor %}
+		{% if user.is_superuser %}<span class="badge badge-info">Superuser</span>{% elif user.is_staff %}<span class="badge badge-info">Admin</span>{% endif %}
+	</div>
 
-<section id="fourth" class="main">
-	<header class="major">
-		<h2>{{ self | yesno:"Mes cotisations,Cotisations"}}</h2>
-	</header>
-	<section>
-		<a class="button" href="{% url 'users:addCotisationHistory' user.pk %}"><i class="fa fa-comments-dollar"></i> Ajouter une cotisation</a><br><br>
-		<div class="table-wrapper">
-			<table>
-				<thead>
-					<tr>
-						<th>Montant</th>
-						<th>Durée</th>
-						<th>Date de paiement</th>
-						<th>Moyen de paiement</th>
-						<th>Date de fin</th>
-						<th>Modération</th>
-					</tr>
-				</thead>
-				<tbody>
-					{% for cotisation in cotisations %}
-					<tr>
-						<td>{{cotisation.amount}} €</td>
-						<td>{{cotisation.duration}} jours</td>
-						<td>{{cotisation.paymentDate}}</td>
-						<td>{{cotisation.paymentMethod}}</td>
-						<td>{{cotisation.endDate}}</td>
-						<td>{% if perms.users.delete_cotisationhistory %}<form method="post" action="{% url 'users:deleteCotisationHistory' cotisation.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
-					</tr>
-					{% endfor %}
-				</tbody>
-			</table>
+	<div class="profile-balance{% if user.profile.balance < 0 %} is-negative{% endif %}">
+		<div class="profile-balance__label">Solde</div>
+		<div class="profile-balance__value">{{ user.profile.balance|floatformat:2 }} €</div>
+		<div class="profile-balance__facts">
+			<a href="{% url 'gestion:ranking' %}"><i class="fa fa-trophy"></i><span>{{ user.profile.rank }}<sup>e</sup> au classement</span></a>
+			<span><i class="fa fa-beer"></i><span>{{ user.profile.alcohol|floatformat:"-2" }} kg d'alcool</span></span>
 		</div>
-	</section>
-</section>
+	</div>
 
-<section id="fifth" class="main">
-	<header class="major">
-		<h2>{{ self | yesno:"Mes accès gracieux,Accès gracieux"}}</h2>
-	</header>
-	<section>
-		<a class="button" href="{% url 'users:addWhiteListHistory' user.pk %}"><i class="fa fa-handshake"></i> Ajouter un accès à titre gracieux</a><br><br>
-		<div class="table-wrapper">
-			<table>
-				<thead>
-					<tr>
-						<th>Date de l'ajout</th>
-						<th>Date de fin</th>
-						<th>Durée</th>
-						<th>Raison</th>
-					</tr>
-				</thead>
-				<tbody>
-					{% for whitelist in whitelists %}
-					<tr>
-						<td>{{whitelist.paymentDate}}</td>
-						<td>{{whitelist.endDate}}</td>
-						<td>{{whitelist.duration}} jours</td>
-						<td>{{ whitelist.reason }}</td>
-					</tr>
-					{% endfor %}
-				</tbody>
-			</table>
-		</div>
-	</section>
-</section>
+	<dl class="kv kv--2 kv--small">
+		<div><dt>Crédit</dt><dd>{{ user.profile.credit|floatformat:2 }} €</dd></div>
+		<div><dt>Débit</dt><dd>{{ user.profile.debit|floatformat:2 }} €</dd></div>
+		<div><dt>Fin de cotisation</dt><dd>{{ user.profile.cotisationEnd|date:"j F Y"|default:"Aucune cotisation" }}</dd></div>
+		<div><dt>Adresse e-mail</dt><dd>{{ user.email|default:"—" }}</dd></div>
+		<div><dt>École</dt><dd>{{ user.profile.school|default:"—" }}</dd></div>
+		<div><dt>Inscription</dt><dd>{{ user.date_joined|date:"j F Y" }}</dd></div>
+	</dl>
 
-<section id="sixth" class="main">
-	<header class="major">
-		<h2>{{ self | yesno:"Mes banissements,Banissements"}}</h2>
-	</header>
-	<section>
-		{% if perms.users.add_banishmenthistory %}
-		<a class="button" href="{% url 'users:addBanishmentHistory' user.pk %}"><i class="fa fa-hand-paper"></i> Ajouter un banissement</a><br><br>
+	<div class="btn-row" style="margin-top:1rem">
+		{% if self or perms.auth.change_user %}
+		<a class="btn btn-sm" href="{% url 'users:editUser' user.pk %}"><i class="fa fa-pencil-alt"></i> Modifier {{ self|yesno:"mes,les" }} informations</a>
 		{% endif %}
-		<div class="table-wrapper">
-			<table>
-				<thead>
-					<tr>
-						<th>Date de début</th>
-						<th>Date de fin</th>
-						<th>Raison</th>
-					</tr>
-				</thead>
-				<tbody>
-					{% for banishment in banishments %}
-					<tr>
-						<td>{{banishment.ban_date}}</td>
-						<td>{{banishment.end_date}}</td>
-						<td>{{ banishment.reason }}</td>
-					</tr>
-					{% endfor %}
-				</tbody>
-			</table>
-		</div>
-	</section>
+		{% if self %}
+		<a class="btn btn-sm" href="{% url 'users:editPassword' user.pk %}"><i class="fa fa-lock"></i> Changer mon mot de passe</a>
+		{% endif %}
+		{% if perms.users.can_change_user_perm %}
+		<a class="btn btn-sm" href="{% url 'users:editGroups' user.pk %}"><i class="fa fa-layer-group"></i> Groupes</a>
+		{% endif %}
+		{% if perms.auth.view_user %}
+		<a class="btn btn-sm" href="{% url 'users:genUserInfos' user.pk %}"><i class="fa fa-id-card"></i> Fiche adhérent (PDF)</a>
+		{% endif %}
+		{% if perms.auth.change_user %}
+		<form method="post" action="{% url 'users:switchActivateUser' user.pk %}" class="post-link"{% if user.is_active %} onsubmit="return confirm('Désactiver le compte de {{ user.username|escapejs }} ? {% if self %}Vous serez déconnecté et ne pourrez plus vous reconnecter.{% else %}Il ne pourra plus se connecter ni commander.{% endif %}');"{% endif %}>{% csrf_token %}<button type="submit" class="btn btn-sm{% if user.is_active %} btn-danger{% endif %}"><i class="fa fa-power-off"></i> {{ user.is_active|yesno:"Désactiver,Activer" }} le compte</button></form>
+		{% endif %}
+	</div>
 </section>
-{%endblock%}
+
+{% if consumptions_pie %}
+<section class="card">
+	<header class="card-head"><div class="card-head__text"><h2>{{ self|yesno:"Mes consommations,Consommations" }}</h2><p>{{ consumptions_pie.total }} produit{{ consumptions_pie.total|pluralize }} consommé{{ consumptions_pie.total|pluralize }} au total</p></div></header>
+	{% include "pie_chart.html" with pie=consumptions_pie pie_id="consumptions-pie" %}
+</section>
+{% endif %}
+
+<section class="card" id="consommations">
+	<header class="card-head">
+		<div class="card-head__text">
+			<h2>{{ self|yesno:"Mes dernières,Dernières" }} consommations</h2>
+			<p>Les 10 dernières</p>
+		</div>
+		<a class="btn btn-sm" href="{% url 'users:allConsumptions' user.pk 1 %}">Tout voir</a>
+	</header>
+	{% if lastConsumptions %}
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead><tr><th>Produit</th><th class="num">Qté</th><th class="num">Montant</th><th>Paiement</th><th>Date</th><th></th></tr></thead>
+			<tbody>
+				{% for c in lastConsumptions %}
+				<tr>
+					<td class="cell-title">{% if perms.gestion.view_product %}<a href="{% url 'gestion:productProfile' c.product.pk %}">{{ c.product.name }}</a>{% else %}{{ c.product.name }}{% endif %}</td>
+					<td class="num" data-label="Quantité">{{ c.quantity }}</td>
+					<td class="num" data-label="Montant">{{ c.amount }} €</td>
+					<td data-label="Paiement">{{ c.paymentMethod }}</td>
+					<td data-label="Date" class="nowrap">{{ c.date|date:"d/m/Y H:i" }}</td>
+					<td class="actions">{% if perms.gestion.delete_consumptionhistory %}<form method="post" action="{% url 'gestion:cancelConsumption' c.pk %}" class="post-link" onsubmit="return confirm(&quot;Annuler cette consommation ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-undo"></i> Annuler</button></form>{% endif %}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="empty"><i class="fa fa-receipt"></i>Aucune consommation pour l'instant.</div>
+	{% endif %}
+</section>
+
+<section class="card" id="menus">
+	<header class="card-head">
+		<div class="card-head__text">
+			<h2>{{ self|yesno:"Mes derniers,Derniers" }} menus</h2>
+			<p>Les 10 derniers</p>
+		</div>
+		<a class="btn btn-sm" href="{% url 'users:allMenus' user.pk 1 %}">Tout voir</a>
+	</header>
+	{% if lastMenus %}
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead><tr><th>Menu</th><th class="num">Qté</th><th class="num">Montant</th><th>Paiement</th><th>Date</th><th></th></tr></thead>
+			<tbody>
+				{% for m in lastMenus %}
+				<tr>
+					<td class="cell-title">{{ m.menu }}</td>
+					<td class="num" data-label="Quantité">{{ m.quantity }}</td>
+					<td class="num" data-label="Montant">{{ m.amount }} €</td>
+					<td data-label="Paiement">{{ m.paymentMethod }}</td>
+					<td data-label="Date" class="nowrap">{{ m.date|date:"d/m/Y H:i" }}</td>
+					<td class="actions">{% if perms.gestion.delete_menuhistory %}<form method="post" action="{% url 'gestion:cancelMenu' m.pk %}" class="post-link" onsubmit="return confirm(&quot;Annuler ce menu ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-undo"></i> Annuler</button></form>{% endif %}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="empty"><i class="fa fa-hamburger"></i>Aucun menu pour l'instant.</div>
+	{% endif %}
+</section>
+
+<section class="card" id="rechargements">
+	<header class="card-head">
+		<div class="card-head__text">
+			<h2>{{ self|yesno:"Mes derniers,Derniers" }} rechargements</h2>
+			<p>Les 5 derniers</p>
+		</div>
+		<a class="btn btn-sm" href="{% url 'users:allReloads' user.pk 1 %}">Tout voir</a>
+	</header>
+	{% if reloads %}
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead><tr><th class="num">Montant</th><th>Moyen de paiement</th><th>Date</th><th></th></tr></thead>
+			<tbody>
+				{% for reload in reloads %}
+				<tr>
+					<td class="cell-title">+{{ reload.amount }} €</td>
+					<td data-label="Moyen de paiement">{{ reload.PaymentMethod }}</td>
+					<td data-label="Date" class="nowrap">{{ reload.date|date:"d/m/Y H:i" }}</td>
+					<td class="actions">{% if perms.gestion.delete_reload %}<form method="post" action="{% url 'gestion:cancelReload' reload.pk %}" class="post-link" onsubmit="return confirm(&quot;Annuler ce rechargement ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-undo"></i> Annuler</button></form>{% endif %}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="empty"><i class="fa fa-wallet"></i>Aucun rechargement pour l'instant.</div>
+	{% endif %}
+</section>
+
+<section class="card" id="cotisations">
+	<header class="card-head">
+		<div class="card-head__text"><h2>{{ self|yesno:"Mes cotisations,Cotisations" }}</h2></div>
+		{% if perms.users.add_cotisationhistory %}<a class="btn btn-sm btn-primary" href="{% url 'users:addCotisationHistory' user.pk %}"><i class="fa fa-plus"></i> Ajouter</a>{% endif %}
+	</header>
+	{% if cotisations %}
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead><tr><th>Durée</th><th class="num">Montant</th><th>Payée le</th><th>Paiement</th><th>Fin</th><th></th></tr></thead>
+			<tbody>
+				{% for cotisation in cotisations %}
+				<tr>
+					<td class="cell-title">{{ cotisation.duration }} jours</td>
+					<td class="num" data-label="Montant">{{ cotisation.amount }} €</td>
+					<td data-label="Payée le" class="nowrap">{{ cotisation.paymentDate|date:"d/m/Y" }}</td>
+					<td data-label="Paiement">{{ cotisation.paymentMethod }}</td>
+					<td data-label="Fin" class="nowrap">{{ cotisation.endDate|date:"d/m/Y" }}</td>
+					<td class="actions">{% if perms.users.delete_cotisationhistory %}<form method="post" action="{% url 'users:deleteCotisationHistory' cotisation.pk %}" class="post-link" onsubmit="return confirm(&quot;Supprimer cette cotisation ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="empty"><i class="fa fa-calendar-times"></i>Aucune cotisation.</div>
+	{% endif %}
+</section>
+
+<section class="card" id="acces-gracieux">
+	<header class="card-head">
+		<div class="card-head__text"><h2>{{ self|yesno:"Mes accès gracieux,Accès gracieux" }}</h2></div>
+		{% if perms.users.add_whitelisthistory %}<a class="btn btn-sm btn-primary" href="{% url 'users:addWhiteListHistory' user.pk %}"><i class="fa fa-plus"></i> Ajouter</a>{% endif %}
+	</header>
+	{% if whitelists %}
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead><tr><th>Raison</th><th>Ajouté le</th><th>Fin</th><th>Durée</th></tr></thead>
+			<tbody>
+				{% for whitelist in whitelists %}
+				<tr>
+					<td class="cell-title">{{ whitelist.reason|default:"Sans raison" }}</td>
+					<td data-label="Ajouté le" class="nowrap">{{ whitelist.paymentDate|date:"d/m/Y" }}</td>
+					<td data-label="Fin" class="nowrap">{{ whitelist.endDate|date:"d/m/Y" }}</td>
+					<td data-label="Durée">{{ whitelist.duration }} jours</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="empty"><i class="fa fa-handshake"></i>Aucun accès gracieux.</div>
+	{% endif %}
+</section>
+
+<section class="card" id="bannissements">
+	<header class="card-head">
+		<div class="card-head__text"><h2>{{ self|yesno:"Mes bannissements,Bannissements" }}</h2></div>
+		{% if perms.users.add_banishmenthistory %}<a class="btn btn-sm btn-danger" href="{% url 'users:addBanishmentHistory' user.pk %}"><i class="fa fa-ban"></i> Bannir</a>{% endif %}
+	</header>
+	{% if banishments %}
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead><tr><th>Raison</th><th>Début</th><th>Fin</th></tr></thead>
+			<tbody>
+				{% for banishment in banishments %}
+				<tr>
+					<td class="cell-title">{{ banishment.reason|default:"Sans raison" }}</td>
+					<td data-label="Début" class="nowrap">{{ banishment.ban_date|date:"d/m/Y H:i" }}</td>
+					<td data-label="Fin" class="nowrap">{{ banishment.end_date|date:"d/m/Y H:i" }}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% else %}
+	<div class="empty"><i class="fa fa-smile"></i>Aucun bannissement.</div>
+	{% endif %}
+</section>
+{% endblock %}

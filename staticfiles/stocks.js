@@ -1,16 +1,32 @@
-$(document).ready(function(){
-    $(".update-stock").click(function(){
-        var pk = $(this).attr('data-pk');
-        var current_value = $(this).attr('data-stock');
-        var ok = false;
-        while(!ok){
-            var new_stock = prompt("Nouveau stock ? (entier attendu)", current_value);
-            ok = new_stock == null || !(isNaN(parseInt(new_stock)));
-        }
-        if(new_stock != null){
-            $.post("/gestion/updateStock/" + pk, {"stock": new_stock}, function(data){
-                $("#stock-"+pk).html(new_stock);
-            });
-        }
-    });
+/* Stocks page: inline stock update (POST gestion:updateStock). */
+$(function () {
+	$(".stock-form").each(function () {
+		var $form = $(this);
+		var $input = $form.find("input");
+		var $save = $form.find("button[type=submit]");
+		function refresh() {
+			var changed = String($input.val()) !== String($input.data("initial"));
+			$save.toggleClass("btn-primary", changed);
+		}
+		$form.find("[data-step]").on("click", function () {
+			$input.val(Math.max(0, (parseInt($input.val(), 10) || 0) + parseInt($(this).data("step"), 10)));
+			refresh();
+		});
+		$input.on("input", refresh);
+		$form.on("submit", function (e) {
+			e.preventDefault();
+			var value = parseInt($input.val(), 10);
+			if (!Number.isInteger(value) || value < 0) {
+				window.coopeToast("Le stock doit être un nombre entier positif.", "error");
+				return;
+			}
+			$.post("/gestion/updateStock/" + $form.data("pk"), {stock: value}).done(function () {
+				$input.data("initial", value);
+				refresh();
+				window.coopeToast("Stock mis à jour.", "success");
+			}).fail(function () {
+				window.coopeToast("Impossible de mettre à jour le stock.", "error");
+			});
+		});
+	});
 });

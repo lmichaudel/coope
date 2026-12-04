@@ -1,150 +1,44 @@
 {% extends 'base.html' %}
-{% block entete %}Stats{% endblock %}
-{% block navbar%}
-<ul>
-	<li><a href="#first">Stats association</a></li>
-	<li><a href="#second">Stats produits et catégories</a></li>
-	<li><a href="#third">Stats moyens de paiments et cotisations</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Chiffres clés{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Stats association</h2>
-	</header>
-	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Champ</th>
-					<th>Valeur</th>
-				</tr>
-			</thead>
-			<tbody>
-				<tr>
-					<td>Nombre d'adhérents</td>
-					<td>{{adherents|length}}</td>
-				</tr>
-				<tr>
-					<td>Nombre de comptes</td>
-					<td>{{users.count}}</td>
-				</tr>
-				<tr>
-					<td>Nombre de transactions</td>
-					<td>{{transactions.count}}</td>
-				</tr>
-				<tr>
-					<td>Somme des soldes positifs</td>
-					<td>{{sum_positive_balance}}</td>
-				</tr>
-				<tr>
-					<td>Somme des soldes positifs et négatifs</td>
-					<td>{{sum_balance}}</td>
-				</tr>
-				<tr>
-					<td>Nombre d'écoles</td>
-					<td>{{schools.count}}</td>
-				</tr>
-				<tr>
-					<td>Nombre de groupes</td>
-					<td>{{groups.count}}</td>
-				</tr>
-				{% for group in groups %}
-				<tr>
-					<td>Nombre dans le groupe {{group}}</td>
-					<td>{{group.user_set.count}}</td>
-				</tr>
-				{% endfor %}
-				<tr>
-					<td>Nombre d'admins</td>
-					<td>{{admins.count}}</td>
-				</tr>
-				<tr>
-					<td>Nombre de superusers</td>
-					<td>{{superusers.count}}</td>
-				</tr>
-				<tr>
-					<td>Nombre de citations</td>
-					<td>{{nb_quotes}}</td>
-				</tr>
-				<tr>
-					<td>Nombre 8</td>
-					<td>8</td>
-				</tr>
-			</tbody>
-		</table>
+<section class="card" id="association">
+	<header class="card-head"><div class="card-head__text"><h2>Association</h2></div></header>
+	<div class="stats">
+		<div class="stat"><div class="stat__label">Adhérents</div><div class="stat__value">{{ adherents|length }}</div></div>
+		<div class="stat"><div class="stat__label">Comptes</div><div class="stat__value">{{ users.count }}</div></div>
+		<div class="stat"><div class="stat__label">Transactions</div><div class="stat__value">{{ transactions.count }}</div></div>
+		<div class="stat"><div class="stat__label">Écoles</div><div class="stat__value">{{ schools.count }}</div></div>
 	</div>
+	<dl class="kv kv--2">
+		<div><dt>Somme des soldes positifs</dt><dd>{{ sum_positive_balance }} €</dd></div>
+		<div><dt>Somme de tous les soldes</dt><dd>{{ sum_balance }} €</dd></div>
+		<div><dt>Admins</dt><dd>{{ admins.count }}</dd></div>
+		<div><dt>Superusers</dt><dd>{{ superusers.count }}</dd></div>
+		<div><dt>Citations du jour</dt><dd>{{ nb_quotes }}</dd></div>
+		<div><dt>Groupes</dt><dd>{{ groups.count }}</dd></div>
+		{% for group in groups %}
+		<div><dt>Membres du groupe {{ group }}</dt><dd>{{ group.user_set.count }}</dd></div>
+		{% endfor %}
+	</dl>
 </section>
-<section id="second" class="main">
-	<header class="major">
-		<h2>Stats produits et catégories</h2>
-	</header>
-	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Champ</th>
-					<th>Valeur</th>
-				</tr>
-			</thead>
-			<tbody>
-				<tr>
-					<td>Nombre de catégories</td>
-					<td>{{categories.count}}</td>
-				</tr>
-				<tr>
-					<td>Nombre de catégories affichées</td>
-					<td>{{categories_shown.count}}</td>
-				</tr>
-				<tr>
-					<td>Nombre de produits</td>
-					<td>{{products.count}}</td>
-				</tr>
-				<tr>
-					<td>Nombre de produits actifs</td>
-					<td>{{active_products.count}}</td>
-				</tr>
-				<tr>
-					<td>Nombre de fûts actifs</td>
-					<td>{{active_kegs.count}}</td>
-				</tr>
-				<tr>
-					<td>Nombre de menus</td>
-					<td>{{menus.count}}</td>
-				</tr>
-			</tbody>
-		</table>
+<section class="card" id="produits">
+	<header class="card-head"><div class="card-head__text"><h2>Produits et catégories</h2></div></header>
+	<div class="stats">
+		<div class="stat"><div class="stat__label">Produits actifs</div><div class="stat__value">{{ active_products.count }}</div><div class="stat__hint">sur {{ products.count }}</div></div>
+		<div class="stat"><div class="stat__label">Catégories affichées</div><div class="stat__value">{{ categories_shown.count }}</div><div class="stat__hint">sur {{ categories.count }}</div></div>
+		<div class="stat"><div class="stat__label">Fûts percutés</div><div class="stat__value">{{ active_kegs.count }}</div></div>
+		<div class="stat"><div class="stat__label">Menus</div><div class="stat__value">{{ menus.count }}</div></div>
 	</div>
+	{% if perms.gestion.view_consumptionhistory %}<a class="btn" href="{% url 'gestion:salesStats' %}"><i class="fa fa-chart-line"></i> Statistiques de ventes détaillées</a>{% endif %}
 </section>
-<section id="third" class="main">
-	<header class="major">
-		<h2>Stats moyens de paiement et cotisations</h2>
-	</header>
-	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Champ</th>
-					<th>Valeur</th>
-				</tr>
-			</thead>
-			<tbody>
-				<tr>
-					<td>Nombre de moyens de paiement</td>
-					<td>{{payment_methods.count}}</td>
-				</tr>
-				<tr>
-					<td>Nombre de types de cotisations</td>
-					<td>{{cotisations.count}}</td>
-				</tr>
-				{% for cotisation in cotisations %}
-				<tr>
-					<td>Nombre de {{cotisation}}</td>
-					<td>{{cotisation.cotisationhistory_set.count}}</td>
-				</tr>
-				{% endfor %}
-			</tbody>
-		</table>
-	</div>
+<section class="card" id="paiements">
+	<header class="card-head"><div class="card-head__text"><h2>Paiements et cotisations</h2></div></header>
+	<dl class="kv">
+		<div><dt>Moyens de paiement</dt><dd>{{ payment_methods.count }}</dd></div>
+		<div><dt>Types de cotisation</dt><dd>{{ cotisations.count }}</dd></div>
+		{% for cotisation in cotisations %}
+		<div><dt>Cotisations de {{ cotisation.duration }} jours vendues</dt><dd>{{ cotisation.cotisationhistory_set.count }}</dd></div>
+		{% endfor %}
+	</dl>
 </section>
 {% endblock %}

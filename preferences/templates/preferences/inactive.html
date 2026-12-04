@@ -1,19 +1,9 @@
 {% extends 'base.html' %}
-{% block entete %}Site inactif{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">Site inactif</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Site indisponible{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Site inactif</h2>
-	</header>
-	<section>
-		Le site coope.rez est actuellement inactif.<br>
-
-		<strong>Raison : {{message}}</strong>
-	</section>
+<section class="card empty" style="max-width:560px; margin:2rem auto">
+	<i class="fa fa-tools"></i>
+	<h2>Le site est momentanément indisponible</h2>
+	{% if message %}<p style="white-space:pre-line">{{ message }}</p>{% endif %}
 </section>
 {% endblock %}

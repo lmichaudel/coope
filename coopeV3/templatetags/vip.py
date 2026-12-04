@@ -63,7 +63,7 @@ def statutes():
     try:
         return '<a target="_blank" href="' + gp.statutes.url + '">' + str(gp.statutes) + '</a>'
     except:
-        return "Pas de document"
+        return "—"
 
 @register.simple_tag
 def rules():
@@ -74,7 +74,7 @@ def rules():
     try:
         return '<a target="_blank" href="' + gp.rules.url + '">' + str(gp.rules) + '</a>'
     except:
-        return "Pas de document"
+        return "—"
 
 @register.simple_tag
 def menu():
@@ -85,7 +85,7 @@ def menu():
     try:
         return '<a target="_blank" href="' + gp.menu.url + '">' + str(gp.menu) + '</a>'
     except:
-        return "Pas de document"
+        return "—"
 
 @register.simple_tag
 def alcool_charter():
@@ -96,4 +96,4 @@ def alcool_charter():
     try:
         return '<a target="_blank" href="' + gp.alcohol_charter.url + '">' + str(gp.alcohol_charter) + '</a>'
     except:
-        return "Pas de document"
+        return "—"

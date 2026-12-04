@@ -1,61 +1,26 @@
 {% extends "base.html" %}
-{% load static %}
-{% block entete %}Rechargements{%endblock%}
-
-{% block navbar %}
-<ul>
-	<li><a href="#first">Rechargements (<a href="{% url 'users:profile' user.pk %}">{{user}}</a>)</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Rechargements{% endblock %}
 {% block content %}
-<section id="first" class="main special">
-	<header class="major">
-		<h2>Rechargements ({{user}})</h2>
-	</header>
-	<section id="rechargements">
-		<div class="table-wrapper">
-			<table>
-				<thead id="headRechargement">
-					<tr>
-						<th>Montant</th>
-						<th>Type de Rechargement</th>
-						<th>Date</th>
-						{% if perms.gestion.delete_reload %}
-						<th>Annuler</th>
-						{% endif %}
-					</tr>
-				</thead>
-				<tbody id="bodyRechargement">
-					{% for reload in reloads %}
-					<tr>
-						<td>{{reload.amount}}€</td>
-						<td>{{reload.PaymentMethod}}</td>
-						<td>{{reload.date}}</td>
-						{% if perms.gestion.delete_reload %}
-						<td><form method="post" action="{% url 'gestion:cancelReload' reload.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer l&#39;annulation ?&quot;)">{% csrf_token %}<button type="submit" class="button small">Annuler</button></form></td>
-						{% endif %}
-					</tr>
-					{% endfor %}
-				</tbody>
-			</table>
-        </div>
-        <div class="pagination special">
-            <span class="step-links">
-                {% if reloads.has_previous %}
-                    <a href="{% url 'users:allReloads' user.pk 1 %}">&laquo; Première </a>
-                    <a href="{% url 'users:allReloads' user.pk reloads.previous_page_number %}"> Précédente </a>
-                {% endif %}
-        
-                <span class="current">
-                    Page {{ reloads.number }} sur {{ reloads.paginator.num_pages }}.
-                </span>
-        
-                {% if reloads.has_next %}
-                <a href="{% url 'users:allReloads' user.pk reloads.next_page_number %}"> Suivante </a>
-                <a href="{% url 'users:allReloads' user.pk reloads.paginator.num_pages %}"> Dernière &raquo;</a>
-                {% endif %}
-            </span>
-        </div>
-	</section>
+<a class="back-link" href="{% url 'users:profile' user.pk %}"><i class="fa fa-arrow-left"></i> Profil de {{ user.username }}</a>
+<section class="card">
+	<header class="card-head"><div class="card-head__text"><h2>Rechargements de {{ user.username }}</h2></div></header>
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead><tr><th class="num">Montant</th><th>Moyen de paiement</th><th>Date</th><th></th></tr></thead>
+			<tbody>
+				{% for reload in reloads %}
+				<tr>
+					<td class="cell-title">+{{ reload.amount }} €</td>
+					<td data-label="Moyen de paiement">{{ reload.PaymentMethod }}</td>
+					<td data-label="Date" class="nowrap">{{ reload.date|date:"d/m/Y H:i" }}</td>
+					<td class="actions">{% if perms.gestion.delete_reload %}<form method="post" action="{% url 'gestion:cancelReload' reload.pk %}" class="post-link" onsubmit="return confirm(&quot;Annuler ce rechargement ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-undo"></i> Annuler</button></form>{% endif %}</td>
+				</tr>
+				{% empty %}
+				<tr><td colspan="4" class="empty">Aucun rechargement.</td></tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% include "users/pagination.html" with page_obj=reloads url_name="users:allReloads" %}
 </section>
-{%endblock%}
+{% endblock %}

@@ -1,80 +1,93 @@
-{% load static %}
-{% load vip %}
-<!DOCTYPE html>
-<html>
+{% load static %}{% load vip %}<!DOCTYPE html>
+<html lang="fr">
 	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<meta name="theme-color" content="#121216">
+		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 		<title>{% block title %}Coopé Technopôle Metz{% endblock %}</title>
-		<link rel="shortcut icon" href="{% static 'favicon16.ico' %}" type="image/x-icon">
 		<link rel="icon" sizes="16x16" href="{% static 'favicon16.ico' %}" type="image/x-icon">
 		<link rel="icon" sizes="32x32" href="{% static 'favicon32.ico' %}" type="image/x-icon">
 		<link rel="icon" sizes="96x96" href="{% static 'favicon96.ico' %}" type="image/x-icon">
-		<link rel="stylesheet" href="{% static 'css/main.css' %}" />
-		<link rel="stylesheet" href="{% static 'dropdown.css' %}" />
+		<link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.6.3/css/all.css" integrity="sha384-UHRtZLI+pbxtHCWp1t77Bi1L4ZtiqrqD80Kn4Z8NTSRyMA2Fd33n5dQ8lWUE00s/" crossorigin="anonymous">
+		<link rel="stylesheet" href="{% static 'css/coope.css' %}?v=3.15.0">
 		{% block extra_css %}{% endblock %}
-		<style>
-			form.post-link { display: inline; margin: 0; }
-			button.link-button { background: none; border: 0; box-shadow: none; padding: 0; margin: 0; height: auto; min-width: 0; line-height: inherit; font: inherit; text-transform: none; letter-spacing: inherit; color: inherit; border-bottom: dotted 1px; cursor: pointer; }
-		</style>
 		<script src="{% static 'admin/js/vendor/jquery/jquery.min.js' %}"></script>
 		<script>
 			// Every jQuery AJAX request sends the CSRF token
 			$.ajaxSetup({headers: {"X-CSRFToken": "{{ csrf_token }}"}});
 		</script>
 		{% block extra_script %}{% endblock %}
-		<link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.6.3/css/all.css" integrity="sha384-UHRtZLI+pbxtHCWp1t77Bi1L4ZtiqrqD80Kn4Z8NTSRyMA2Fd33n5dQ8lWUE00s/" crossorigin="anonymous">
-		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
 	</head>
-	<body>
-		<div id="wrapper">
+	<body class="{% if request.user.is_authenticated %}has-bottom-nav{% endif %} {% block body_class %}{% endblock %}">
+		<header class="app-bar" id="app-bar">
+			<button type="button" class="icon-btn" data-drawer-open aria-label="Ouvrir le menu"><i class="fa fa-bars"></i></button>
+			<a class="app-bar__brand" href="{% url 'home' %}">
+				<img src="{% static 'Images/coope.png' %}" alt="Coopé">
+				<span class="app-bar__title" id="page-title">{% block entete %}{% endblock %}</span>
+			</a>
+			{% if request.user.is_authenticated %}
+			<form class="app-bar__search" method="get" action="{% url 'search:search' %}" role="search">
+				<input type="search" name="q" value="{{ q|default:'' }}" placeholder="Rechercher un client, un produit…" aria-label="Rechercher" id="app-search">
+			</form>
+			<button type="button" class="icon-btn app-bar__search-toggle" data-search-toggle aria-label="Rechercher"><i class="fa fa-search"></i></button>
+			{% else %}
+			<a class="btn btn-primary btn-sm" href="{% url 'users:login' %}" style="margin-left:auto">Connexion</a>
+			{% endif %}
+		</header>
 
-		<form method="get" action="/search/search">
-			<input id="search_input" placeholder="Rechercher" name="q" value="{{q}}" style="float:left; color:black;"> <button class="button small" action="submit" style="float:left;background-color:white;color:black;margin-left:10px;min-width:0;"><i class="fa fa-search" style="color:black"></i></button>
-		</form>
-			<header id="header" class="alt">
-				<span class="logo"><img src="{%static 'Images/coope.png' %}" alt="" /></span>
-				<h1>{% block entete %}{% endblock %}</h1>
-				<h3>{% global_message %}</h3>
-				<nav>
-					{% include 'nav.html' %}
-				</nav>
-			</header>
-			<nav id="nav">
-				{% block navbar %}{% endblock %}
-			</nav>
-			<div id="main">
-				{% if messages %}
-				<section class="main">
-					<ul class="messages">
-						{% for message in messages %}
-						<li {% if message.tags %} class="{{message.tags}}"{% endif %}>{{message}}</li>
-						{% endfor %}
-					</ul>
-				</section>
-				{% endif %}
-				{% block content %}{% endblock %}
+		<div class="drawer-backdrop" data-drawer-close></div>
+		<aside class="drawer" id="drawer" aria-label="Menu principal">
+			<div class="drawer__head">
+				<img src="{% static 'Images/coope.png' %}" alt="Coopé Technopôle Metz">
+				<button type="button" class="icon-btn" data-drawer-close aria-label="Fermer le menu"><i class="fa fa-times"></i></button>
 			</div>
-			<footer id="footer">
-				{% include 'footer.html'%}
-			</footer>
-		</div>
+			{% include 'nav.html' %}
+		</aside>
+
+		{% block subnav %}
+		<nav class="subnav" aria-label="Sections de la page">{% block navbar %}{% endblock %}</nav>
+		{% endblock %}
+
+		<main class="page" id="main">
+			{% if messages %}
+			<ul class="messages">
+				{% for message in messages %}
+				<li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+				{% endfor %}
+			</ul>
+			{% endif %}
+			{% block content %}{% endblock %}
+		</main>
+
+		{% block footer %}
+		<footer class="site-footer">
+			{% include 'footer.html' %}
+		</footer>
+		{% endblock %}
+
 		{% if request.user.is_authenticated %}
-			<script>
-				time = {% logout_time %};
-				function logout(){
-					window.location.replace("{% url 'users:logout' %}");
+		<nav class="bottom-nav" aria-label="Navigation rapide">
+			{% if perms.gestion.add_consumptionhistory or perms.gestion.add_reload or perms.gestion.add_refund %}
+			<a href="{% url 'gestion:manage' %}" data-nav><i class="fa fa-cash-register"></i>Caisse</a>
+			{% endif %}
+			<button type="button" data-search-toggle><i class="fa fa-search"></i>Rechercher</button>
+			<a href="{% url 'gestion:ranking' %}" data-nav><i class="fa fa-trophy"></i>Classement</a>
+			<a href="{% url 'users:profile' request.user.pk %}" data-nav><i class="fa fa-user"></i>Profil</a>
+			<button type="button" data-drawer-open><i class="fa fa-bars"></i>Menu</button>
+		</nav>
+		<script>
+			(function () {
+				var time = {% logout_time as logout_minutes %}{{ logout_minutes|default:0 }};
+				if (time != 0) {
+					setTimeout(function () { window.location.replace("{% url 'users:logout' %}"); }, 60000 * time);
 				}
-				if(time != 0){
-					setTimeout(logout, 60000 * time);
-				}
-			</script>
+			})();
+		</script>
 		{% endif %}
-		<script src="{% static 'dropdown.js' %}"></script>
-		<script src="{% static 'js/jquery.scrollex.min.js' %}"></script>
-		<script src="{% static 'js/jquery.scrolly.min.js' %}"></script>
-		<script src="{% static 'js/browser.min.js' %}"></script>
-		<script src="{% static 'js/breakpoints.min.js' %}"></script>
-		<script src="{% static 'js/util.js' %}"></script>
-		<script src="{% static 'js/main.js' %}"></script>
+		<div class="toast-zone" id="toast-zone" aria-live="polite"></div>
+		<script src="{% static 'app.js' %}?v=3.15.0"></script>
+		{% block end_script %}{% endblock %}
 	</body>
 </html>

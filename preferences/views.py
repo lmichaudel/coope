@@ -28,7 +28,7 @@ def generalPreferences(request):
     form = GeneralPreferencesForm(request.POST or None, request.FILES or None, instance=gp)
     if(form.is_valid()):
         form.save()
-        messages.success(request, "Les préférences générales ont bien été mises à jour")
+        messages.success(request, "Les réglages ont bien été enregistrés.")
     return render(request, "preferences/general_preferences.html", {"form": form})
 
 ########## Cotisations ##########
@@ -53,9 +53,9 @@ def addCotisation(request):
     form = CotisationForm(request.POST or None)
     if(form.is_valid()):
         cotisation = form.save()
-        messages.success(request, "La cotisation (" + str(cotisation.duration) + " jours, " + str(cotisation.amount) + "€) a bien été créée")
+        messages.success(request, "La cotisation (" + str(cotisation.duration) + " jours, " + str(cotisation.amount) + " €) a bien été créée.")
         return redirect(reverse('preferences:cotisationsIndex'))
-    return render(request, "form.html", {"form": form, "form_title": "Création d'une cotisation", "form_button": "Créer", "form_button_icon": "plus-square"})
+    return render(request, "form.html", {"form": form, "form_title": "Nouveau type de cotisation", "form_button": "Créer", "form_button_icon": "plus-square"})
 
 @active_required
 @login_required
@@ -71,9 +71,9 @@ def editCotisation(request, pk):
     form = CotisationForm(request.POST or None, instance=cotisation)
     if(form.is_valid()):
         cotisation = form.save()
-        messages.success(request, "La cotisation (" + str(cotisation.duration) + " jours, " + str(cotisation.amount) + "€) a bien été modifiée")
+        messages.success(request, "La cotisation (" + str(cotisation.duration) + " jours, " + str(cotisation.amount) + " €) a bien été modifiée.")
         return redirect(reverse('preferences:cotisationsIndex'))
-    return render(request, "form.html", {"form": form, "form_title": "Modification d'une cotisation", "form_button": "Modifier", "form_button_icon": "pencil-alt"})
+    return render(request, "form.html", {"form": form, "form_title": "Modifier le type de cotisation", "form_button": "Enregistrer", "form_button_icon": "pencil-alt"})
 
 @require_POST
 @active_required
@@ -92,7 +92,7 @@ def deleteCotisation(request, pk):
         cotisation.delete()
         messages.success(request, message)
     except ProtectedError:
-        messages.error(request, "Impossible de supprimer la cotisation : elle a déjà été utilisée")
+        messages.error(request, "Impossible de supprimer ce type de cotisation : il a déjà été utilisé.")
     return redirect(reverse('preferences:cotisationsIndex'))
 
 @active_required
@@ -131,9 +131,9 @@ def addPaymentMethod(request):
     form = PaymentMethodForm(request.POST or None)
     if(form.is_valid()):
         paymentMethod = form.save()
-        messages.success(request, "Le moyen de paiement " + paymentMethod.name + " a bien été crée")
+        messages.success(request, "Le moyen de paiement " + paymentMethod.name + " a bien été créé.")
         return redirect(reverse('preferences:paymentMethodsIndex'))
-    return render(request, "form.html", {"form": form, "form_title": "Création d'un moyen de paiement", "form_button": "Créer", "form_button_icon": "plus-square"})
+    return render(request, "form.html", {"form": form, "form_title": "Nouveau moyen de paiement", "form_button": "Créer", "form_button_icon": "plus-square"})
 
 @active_required
 @login_required
@@ -149,9 +149,9 @@ def editPaymentMethod(request, pk):
     form = PaymentMethodForm(request.POST or None, instance=paymentMethod)
     if(form.is_valid()):
         paymentMethod = form.save()
-        messages.success(request, "Le moyen de paiment " + paymentMethod.name + " a bien été modifié")
+        messages.success(request, "Le moyen de paiement " + paymentMethod.name + " a bien été modifié.")
         return redirect(reverse('preferences:paymentMethodsIndex'))
-    return render(request, "form.html", {"form": form, "form_title": "Modification d'un moyen de paiement", "form_button": "Modifier", "form_button_icon": "pencil-alt"})
+    return render(request, "form.html", {"form": form, "form_title": "Modifier le moyen de paiement", "form_button": "Enregistrer", "form_button_icon": "pencil-alt"})
 
 @require_POST
 @active_required
@@ -219,9 +219,9 @@ def add_price_profile(request):
     form = PriceProfileForm(request.POST or None)
     if form.is_valid():
         price_profile = form.save()
-        messages.success(request, "Le profil de prix " + price_profile.name + " a bien été crée")
+        messages.success(request, "Le profil de prix " + price_profile.name + " a bien été créé.")
         return redirect(reverse('preferences:priceProfilesIndex'))
-    return render(request, "form.html", {"form": form, "form_title": "Création d'un profil de prix", "form_button": "Créer", "form_button_icon": "plus-square"})
+    return render(request, "form.html", {"form": form, "form_title": "Nouveau profil de prix", "form_button": "Créer", "form_button_icon": "plus-square"})
 
 @active_required
 @login_required
@@ -237,9 +237,9 @@ def edit_price_profile(request, pk):
     form = PriceProfileForm(request.POST or None, instance=price_profile)
     if form.is_valid():
         price_profile = form.save()
-        messages.success(request, "Le profil de prix " + price_profile.name + " a bien été modifié")
+        messages.success(request, "Le profil de prix " + price_profile.name + " a bien été modifié.")
         return redirect(reverse('preferences:priceProfilesIndex'))
-    return render(request, "form.html", {"form": form, "form_title": "Modification d'un profil de prix", "form_button": "Modifier", "form_button_icon": "pencil-alt"})
+    return render(request, "form.html", {"form": form, "form_title": "Modifier le profil de prix", "form_button": "Enregistrer", "form_button_icon": "pencil-alt"})
 
 @require_POST
 @active_required
@@ -273,9 +273,9 @@ def add_improvement(request):
         improvement.coopeman = request.user
         improvement.save()
         mail_admins("Nouvelle proposition d'amélioration", "Une nouvelle proposition d'amélioration a été postée (" + improvement.title + ", " + improvement.get_mode_display() + "). Le corps est le suivant : " + improvement.description)
-        messages.success(request, "Votre proposition a bien été envoyée")
+        messages.success(request, "Merci ! Votre suggestion a bien été envoyée.")
         return redirect(reverse('home'))
-    return render(request, "form.html", {"form": form, "form_title": "Proposition d'amélioration", "form_button": "Envoyer", "form_button_icon": "bug"})
+    return render(request, "form.html", {"form": form, "form_title": "Suggérer une amélioration", "form_p": "Un bug, une idée ? Dites-le-nous : le bureau lira votre message.", "form_button": "Envoyer", "form_button_icon": "bug"})
 
 
 @active_required
@@ -314,7 +314,7 @@ def change_improvement_state(request, pk):
     improvement = get_object_or_404(Improvement, pk=pk)
     improvement.done = 1 - improvement.done
     improvement.save()
-    messages.success(request, "L'état a bien été changé")
+    messages.success(request, "Le statut de la suggestion a été mis à jour.")
     return redirect(reverse('preferences:improvementsIndex'))
 
 @require_POST
@@ -327,5 +327,5 @@ def delete_improvement(request, pk):
     """
     improvement = get_object_or_404(Improvement, pk=pk)
     improvement.delete()
-    messages.success(request, "L'amélioration a bien été supprimée.")
+    messages.success(request, "La suggestion a bien été supprimée.")
     return redirect(reverse('preferences:improvementsIndex'))

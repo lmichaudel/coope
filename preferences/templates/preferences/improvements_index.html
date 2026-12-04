@@ -1,68 +1,18 @@
 {% extends "base.html" %}
-{% block entete %}Améliorations{% endblock %}
+{% block entete %}Suggestions reçues{% endblock %}
 {% block navbar %}
 <ul>
-	<li><a href="#first">Liste des améliorations à faire</a></li>
-    <li><a href="#seconde">Liste des améliorations faîtes</a></li>
+	<li><a href="#a-faire">À faire</a></li>
+	<li><a href="#faites">Faites</a></li>
 </ul>
 {% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Liste des améliorations à faire</h2>
-	</header>
-	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Titre</th>
-					<th>Type</th>
-					<th>Vu ?</th>
-					<th>Date</th>
-                    <th>Administration</th>
-				</tr>
-			</thead>
-			<tbody>
-				{% for improvement in todo_improvements %}
-				<tr>
-					<td>{{improvement.title}}</td>
-                    <td>{{improvement.get_mode_display}}</td>
-                    <td><i class="fa fa-{{improvement.seen|yesno:'check,times'}}"></i></td>
-                    <td>{{improvement.date}}</td>
-                    <td><a href="{% url 'preferences:improvementProfile' improvement.pk %}" class="button small"><i class="fa fa-eye"></i> Voir</a> <form method="post" action="{% url 'preferences:changeImprovementState' improvement.pk %}" class="post-link">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-check"></i> Passer en fait</button></form> <form method="post" action="{% url 'preferences:deleteImprovement' improvement.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-trash"></i> Supprimer</button></form></td>
-				</tr>
-				{% endfor %}
-			</tbody>
-		</table>
-	</div>
+<section class="card" id="a-faire">
+	<header class="card-head"><div class="card-head__text"><h2>À faire</h2></div></header>
+	{% include "preferences/improvements_table.html" with improvements=todo_improvements toggle_label="Marquer comme faite" %}
 </section>
-<section id="second" class="main">
-	<header class="major">
-		<h2>Liste des améliorations faîtes</h2>
-	</header>
-	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Titre</th>
-					<th>Type</th>
-					<th>Vu ?</th>
-					<th>Date</th>
-                    <th>Administration</th>
-				</tr>
-			</thead>
-			<tbody>
-				{% for improvement in done_improvements %}
-				<tr>
-					<td>{{improvement.title}}</td>
-                    <td>{{improvement.get_mode_display}}</td>
-                    <td><i class="fa fa-{{improvement.seen|yesno:'check,times'}}"></i></td>
-                    <td>{{improvement.date}}</td>
-                    <td><a href="{% url 'preferences:improvementProfile' improvement.pk %}" class="button small"><i class="fa fa-eye"></i> Voir</a> <form method="post" action="{% url 'preferences:changeImprovementState' improvement.pk %}" class="post-link">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-check"></i> Passer en non fait</button></form> <form method="post" action="{% url 'preferences:deleteImprovement' improvement.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-trash"></i> Supprimer</button></form></td>
-				</tr>
-				{% endfor %}
-			</tbody>
-		</table>
-	</div>
+<section class="card" id="faites">
+	<header class="card-head"><div class="card-head__text"><h2>Faites</h2></div></header>
+	{% include "preferences/improvements_table.html" with improvements=done_improvements toggle_label="Marquer comme à faire" %}
 </section>
 {% endblock %}

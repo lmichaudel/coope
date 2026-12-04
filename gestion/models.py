@@ -438,21 +438,3 @@ class Consumption(models.Model):
 
     def __str__(self):
         return "Consommation de " + str(self.customer) + " concernant le produit " + str(self.product)
-
-class Pinte(models.Model):
-    """
-    Stores a physical pinte
-    """
-    current_owner = models.ForeignKey(User, on_delete=models.PROTECT, null=True, default=None, related_name="pintes_owned_currently")
-    """
-    The current owner (:class:`django.contrib.auth.models.User`).
-    """
-    previous_owner = models.ForeignKey(User, on_delete=models.PROTECT, null=True, default=None, related_name="pintes_owned_previously")
-    """
-    The previous owner (:class:`django.contrib.auth.models.User`).
-    """
-    last_update_date = models.DateTimeField(auto_now=True)
-    """
-    The last update date
-    """
-    history = HistoricalRecords()

@@ -129,10 +129,6 @@ class Profile(models.Model):
     """
     Amount of money, in euros, spent from the account
     """
-    direct_debit = models.DecimalField(max_digits=7, decimal_places=2, default=0, verbose_name="Débit (non compte)")
-    """
-    Amount of money, in euro, spent with other mean than the account
-    """
     school = models.ForeignKey(School, on_delete=models.PROTECT, blank=True, null=True, verbose_name="École")
     """
     :class:`~users.models.School` of the client
@@ -179,13 +175,6 @@ class Profile(models.Model):
         Computes the rank (by :attr:`gestion.models.Profile.debit`) of the client.
         """
         return Profile.objects.filter(debit__gte=self.debit).count()
-
-    @property
-    def nb_pintes(self):
-        """
-        Return the number of :class:`Pinte(s) <gestion.models.Pinte>` currently owned.
-        """
-        return self.user.pintes_owned_currently.count()
 
     def __str__(self):
         return str(self.user)

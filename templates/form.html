@@ -1,30 +1,23 @@
 {% extends 'base.html' %}
-{% block entete %}{{form_title}}{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">{{form_title}}</a></li>
-</ul>
-{% endblock %}
+{% block entete %}{{ form_entete|default:form_title }}{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>{{form_title}}</h2>
-		<p>{{form_p}}</p>
+<a class="back-link" href="javascript:history.back()"><i class="fa fa-arrow-left"></i> Retour</a>
+<section class="card" style="max-width: 640px">
+	<header class="card-head">
+		<div class="card-head__text">
+			<h2>{{ form_title }}</h2>
+			{% if form_p %}<p>{{ form_p }}</p>{% endif %}
+		</div>
 	</header>
-	<section>
-		<form action="" method="post">
-			{% csrf_token %}
-			{{ form }}
-			<br>
-			{{ extra_html | safe }}<br><br>
-			<button type="submit"><i class="fa fa-{{form_button_icon}}"></i> {{form_button}}</button>
-		</form>
-	</section>
+	<form action="" method="post" enctype="multipart/form-data" class="form-auto">
+		{% csrf_token %}
+		{{ form }}
+		{% if extra_html %}<div class="alert">{{ extra_html|safe }}</div>{% endif %}
+		<div class="form-actions">
+			<button type="submit" class="btn btn-primary btn-lg"><i class="fa fa-{{ form_button_icon|default:'check' }}"></i> {{ form_button }}</button>
+		</div>
+	</form>
 </section>
-{% if extra_css %}
-<style>
-{{extra_css}}
-</style>
-{% endif %}
-{{form.media}}
+{% if extra_css %}<style>{{ extra_css }}</style>{% endif %}
+{{ form.media }}
 {% endblock %}

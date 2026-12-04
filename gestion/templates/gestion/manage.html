@@ -1,230 +1,159 @@
 {% extends "base.html" %}
 {% load static %}
-
-{%block entete%}Gestion de la Coopé Technopôle Metz{%endblock%}
-
-{% block navbar %}
-<ul>
-	{% if perms.gestion.add_consumptionhistory %}<li><a href="#first">Commande</a></li>{% endif %}
-	{% if perms.gestion.add_reload %}<li><a href="#second">Rechargement Client</a></li>{% endif %}
-	{% if perms.gestion.add_refund %}<li><a href="#third">Remboursement client</a><li>{% endif %}
-</ul>
-{% endblock %}
-
+{% block entete %}Caisse{% endblock %}
+{% block body_class %}{% if perms.gestion.add_consumptionhistory %}has-cart{% endif %}{% endblock %}
+{% block subnav %}{% endblock %}
+{% block footer %}{% endblock %}
 
 {% block content %}
-{% if floating_buttons %}
-<div class="alt_payment_buttons">
-	{% for pm in pay_buttons %}
-		<button class="button small pay_button" data-payment="{{pm.pk}}"><i class="fa fa-{{pm.icon}}"></i></button><br>
-	{% endfor %}
-</div>
-{% endif %}
-<a class="up_button" href="#intro">
-	UP
-</a>
-<style>
-.alt_payment_buttons{
-	display:block;
-	background-color:white;
-	position:fixed;
-	right:0;
-	padding-right: 1em;
-	top:50%;
-	border-top-left-radius: 5px;
-	border-bottom-left-radius: 5px;
-}
-.alt_payment_buttons button{
-	min-width: 0 !important;
-	background-color: white !important;
-}
-.up_button{
-	display:block;
-	background-color:white;
-	position:fixed;
-	border-radius:100%;
-	width:50px;
-	height:50px;
-	color:black;
-	text-align:center;
-	line-height:50px;
-	right:1em;
-	bottom : 1em;
-}
-</style>
 {% if perms.gestion.add_consumptionhistory %}
-<section id="first" class="main">
-	<div class="spotlight">
-		<div class="content">
-			<header class="major">
-				<h2>Transaction</h2>
-			</header>
-			<div class="row uniform">
-				<div class="12u$">
-					{{gestion_form}}
+<div class="pos pos--with-cart" id="pos">
+	<div class="pos-main">
+		<section class="card pos-client" id="pos-client">
+			<div class="field" style="margin:0">
+				<label for="id_client">Client</label>
+				{{ gestion_form.client }}
+			</div>
+			<div class="pos-client__info" id="client-info" hidden>
+				<div>
+					<div class="muted text-small">Solde</div>
+					<div class="pos-client__balance" id="balance">0,00 €</div>
 				</div>
+				<div class="spacer"></div>
+				<span class="badge" id="client-status"></span>
+				<a class="btn btn-sm" id="client-profile" href="#"><i class="fa fa-user"></i> Profil</a>
 			</div>
-			<div class="row uniform">
-				<h3>Récapitulatif</h3>
-			</div>
-			<div class="row uniform">
-				<div class="12u$">
-					<table id="sumUpTable">
-						<thead>
-							<tr>
-								<th>Solde</th>
-								<th>Montant total de la commande</th>
-								<th>Solde après la commande</th>
-								<th>Payer</th>
-							</tr>
-						</thead>
-						<tbody>
-							<tr>
-								<td id="balance">0€</td>
-								<td id="totalAmount">0€</td>
-								<td id="totalAfter">0€</td>
-								<td>{% for pm in pay_buttons %}<button class="btn small pay_button" data-payment="{{pm.pk}}"><i class="fa fa-{{pm.icon}}"></i> {{pm.name}}</button> {% endfor %} <a class="button small" href="" tooltip="lol"><i class="fa fa-times"></i> Annuler</a></td>
-							</tr>
-						</tbody>
-					</table>
-				</div>
-			</div>
-			<div class="row uniform">
-				<h3>Produits</h3>
-			</div>
-			<div class="row uniform">
-				<div class="12u$">
-					<table id="productTable" type="input" name="tableau" class="alt">
-						<thead>
-							<tr>
-								<th>Nom Produit</th>
-								<th>Prix Unitaire</th>
-								<th>Quantité</th>
-								<th>Sous-total</th>
-							</tr>
-						</thead>
-						<tbody id="items">
-						</tbody>
-					</table>
-				</div>
-			</div>
-			<div class="row uniform">
-				<div class="12u$">
-					<div class="boutonProduit">
-						<table>
-							<tbody class="actions" id="bouton Produit">
-								<tr class="cotisation-hidden" style="text-align:center; font-weight:bold;"><td colspan="4">Cotisations</td></tr>
-								{% for cotisation in cotisations %}
-								{% if forloop.counter0|divisibleby:3 %}
-								<tr class="cotisation-hidden" style="text-align:center">
-									{% endif %}
-									<td class="cotisation-hidden"><button class="cotisation" target="{{cotisation.pk}}">Cotisation {{cotisation.duration}} jours ({{cotisation.amount}} €)</button></td>
-									{% if forloop.counter|divisibleby:3 %}
-								</tr>
-								{% endif %}
-								{% endfor %}
-								{% if not cotisations|divisibleby:3 %}
-								</tr>
-								{% endif %}
-								<tr style="text-align:center; font-weight:bold;">
-									<td colspan="1">Rechargements</td>
-									<td>
-										<div class="dropdown">
-											<button onclick="dropdown('myDropdown1')" class="dropbtn small">Rechargement 1€</button>
-											<div id="myDropdown1" class="dropdown-content">
-												{% for pm in pay_buttons %}{% if not pm.affect_balance%}<a class="reload" data-payment="{{pm.pk}}" data-payment-name="{{pm.name}}" target="1"><i class="fa fa-{{pm.icon}}"></i> {{pm.name}}</a> {% endif %}{% endfor %}
-											</div>
-										</div> 
-									</td>
-									<td>
-										<div class="dropdown">
-											<button onclick="dropdown('myDropdown2')" class="dropbtn small" target="myDropdown2">Rechargement 10€</button>
-											<div id="myDropdown2" class="dropdown-content">
-												{% for pm in pay_buttons %}{% if not pm.affect_balance%}<a class="reload" data-payment="{{pm.pk}}" data-payment-name="{{pm.name}}" target="10"><i class="fa fa-{{pm.icon}}"></i> {{pm.name}}</a> {% endif %}{% endfor %}
-											</div>
-										</div> 
-									</td>
-								</tr>
-								<tr style="text-align:center; font-weight:bold;"><td colspan="4">Bières pression</td></tr>
-								{% for product in bieresPression %}
-								{% if forloop.counter0|divisibleby:3 %}
-								<tr style="text-align:center">
-									{% endif %}
-									<td><button class="product {% if product.adherentRequired %}special{% endif%}" target="{{product.pk}}">{{product}}</button></td>
-									{% if forloop.counter|divisibleby:3 %}
-								</tr>
-								{% endif %}
-								{% endfor %}
-								{% if not bieresPression|divisibleby:3 %}
-								</tr>
-								{% endif %}
-								{% for category in categories %}
-								{% if category.active_products.count > 0 %}
-								<tr style="text-align:center; font-weight:bold;"><td colspan="4">{{category}}</td></tr>
-								{% for product in category.active_products %}
-								{% if forloop.counter0|divisibleby:3 %}
-								<tr style="text-align:center">
-								{% endif %}
-									<td><button class="product {% if product.adherentRequired %}special{% endif%}" target="{{product.pk}}">{{product}}</button></td>
-								{% if forloop.counter|divisibleby:3 %}
-								</tr>
-								{% endif %}
-								{% endfor %}
-								{% if not category.active_products|divisibleby:3 %}
-								</tr>
-								{% endif %}
-								{% endif %}
-								{% endfor %}
-								{% if menus %}
-								<tr style="text-align:center; font-weight:bold;"><td colspan="4">Menus</td></tr>
-								{% for product in menus %}
-								{% if forloop.counter0|divisibleby:3 %}
-								<tr style="text-align:center">
-									{% endif %}
-									<td><button class="menu {% if product.adherent_required %}special{% endif%}" target="{{product.pk}}">{{product}}</button></td>
-									{% if forloop.counter|divisibleby:3 %}
-								</tr>
-								{% endif %}
-								{% endfor %}
-								{% if not menus|divisibleby:3 %}
-								</tr>
-								{% endif %}
-								{% endif %}
-							</tbody>
-						</table>
-					</div>
-				</div>
-			</div>
+		</section>
+
+		<div class="field">
+			<label for="id_product">Ajouter un produit par son nom</label>
+			{{ gestion_form.product }}
 		</div>
+
+		<nav class="pos-cats" aria-label="Catégories">
+			{% for section in sections %}<a class="chip" href="#{{ section.id }}">{{ section.title }}</a>{% endfor %}
+			{% if perms.gestion.add_reload %}<a class="chip" href="#reload">Recharger un compte</a>{% endif %}
+			{% if perms.gestion.add_refund %}<a class="chip" href="#refund">Rembourser</a>{% endif %}
+		</nav>
+
+		<div class="pos-legend">
+			<span><i class="fa fa-beer pos-adh"></i> Alcool : réservé aux adhérents</span>
+		</div>
+
+		{% if cotisation_items %}
+		<section class="pos-section" id="pos-cotisations" hidden>
+			<h3>Cotisation (client non adhérent)</h3>
+			<div class="pos-grid">
+				{% for item in cotisation_items %}{% include "gestion/pos_item.html" %}{% endfor %}
+			</div>
+		</section>
+		{% endif %}
+
+		{% for section in sections %}
+		<section class="pos-section" id="{{ section.id }}">
+			<h3>{{ section.title }}</h3>
+			<div class="pos-grid">
+				{% for item in section.items %}{% include "gestion/pos_item.html" %}{% endfor %}
+			</div>
+		</section>
+		{% empty %}
+		<div class="card empty"><i class="fa fa-box-open"></i>Aucun produit actif. Activez des produits ou percutez un fût pour les voir ici.</div>
+		{% endfor %}
+
 	</div>
-</section>
+
+	<aside class="cart" id="cart" aria-label="Commande en cours">
+		<span class="cart__grip"></span>
+		<div class="cart__bar" id="cart-bar">
+			<div class="cart__summary">
+				<div class="cart__count" id="cart-count">Panier vide</div>
+				<div class="cart__total" id="cart-total">0,00 €</div>
+			</div>
+			<button type="button" class="btn btn-primary cart__toggle" id="cart-toggle" aria-expanded="false"><span>Commande</span> <i class="fa fa-chevron-up"></i></button>
+		</div>
+		<div class="cart__body">
+			<ul class="cart__lines" id="cart-lines"></ul>
+			<div class="cart-empty" id="cart-empty">Touchez un produit pour l'ajouter à la commande.</div>
+
+			{% if reload_methods %}
+			<button type="button" class="cart__reload-open" id="reload-open"><i class="fa fa-plus"></i> Recharger le compte en même temps</button>
+			<div class="cart__reload" id="reload-box" hidden>
+				<label for="reload-amount">Rechargement</label>
+				<div class="cart__reload-row">
+					<div class="input-money">
+						<input type="text" id="reload-amount" inputmode="decimal" placeholder="0,00" autocomplete="off">
+						<span>€</span>
+					</div>
+					<button type="button" class="btn btn-ghost" id="reload-clear" aria-label="Annuler le rechargement"><i class="fa fa-times"></i></button>
+				</div>
+				<div class="segmented" id="reload-methods" role="radiogroup" aria-label="Le client recharge en">
+					{% for pm in reload_methods %}
+					<button type="button" role="radio" aria-checked="{{ forloop.first|yesno:'true,false' }}" class="{% if forloop.first %}is-active{% endif %}" data-payment="{{ pm.pk }}" data-payment-name="{{ pm.name }}">{% if pm.icon %}<i class="fa fa-{{ pm.icon }}"></i>&nbsp;{% endif %}{{ pm.name }}</button>
+					{% endfor %}
+				</div>
+			</div>
+			{% endif %}
+
+			<div class="cart__totals">
+				<div><span class="muted">Solde actuel</span><span id="sum-balance">—</span></div>
+				<div id="sum-reload-row" hidden><span class="muted">Rechargement</span><span id="sum-reload"></span></div>
+				<div><span class="muted">Total de la commande</span><span id="sum-total">0,00 €</span></div>
+				<div class="is-strong"><span>Solde après la commande</span><span id="sum-after">—</span></div>
+			</div>
+			<div class="alert alert-error" id="cart-missing" hidden>Solde insuffisant : il manque <b></b>.{% if reload_methods %} <button type="button" class="link-button" id="reload-open-missing">Recharger le compte</button>{% endif %}</div>
+			{% if account_method %}
+			<button type="button" class="btn btn-primary btn-lg btn-block" id="confirm" disabled><i class="fa fa-check"></i> Valider la commande</button>
+			{% else %}
+			<div class="alert alert-error">Aucun moyen de paiement « compte » actif : créez-en un (qui affecte le solde) dans les réglages.</div>
+			{% endif %}
+			<button type="button" class="btn btn-ghost btn-block" id="cart-clear" style="margin-top:.5rem"><i class="fa fa-trash-alt"></i> Vider la commande</button>
+		</div>
+	</aside>
+</div>
+
 {% endif %}
+
 {% if perms.gestion.add_reload %}
-<section id="second" class="main">
-	<header class="major">
-		<h2>Rechargement client</h2>
+<section id="reload" class="card" style="max-width:640px">
+	<header class="card-head">
+		<div class="card-head__text">
+			<h2>Recharger un compte</h2>
+			<p>Créditer le compte d'un client sans passer de commande.</p>
+		</div>
 	</header>
-	<form method="post" action="{% url 'gestion:reload' %}">
+	<form method="post" action="{% url 'gestion:reload' %}" class="form-auto">
 		{% csrf_token %}
-		{{reload_form}}
-		<br>
-		<button type="submit"><i class="fa fa-hand-holding-usd"></i> Recharger</button>
+		{{ reload_form }}
+		<div class="form-actions"><button type="submit" class="btn btn-primary"><i class="fa fa-hand-holding-usd"></i> Recharger</button></div>
 	</form>
 </section>
 {% endif %}
-{% if perms.gestion.can_refund %}
-<section id="third" class="main">
-	<header class="major">
-		<h2>Remboursement client</h2>
+{% if perms.gestion.add_refund %}
+<section id="refund" class="card" style="max-width:640px">
+	<header class="card-head">
+		<div class="card-head__text">
+			<h2>Rembourser un client</h2>
+			<p>Le montant est rendu en espèces et retiré du solde du client.</p>
+		</div>
 	</header>
-	<form method="post" action="{% url 'gestion:refund' %}">
+	<form method="post" action="{% url 'gestion:refund' %}" class="form-auto">
 		{% csrf_token %}
-		{{refund_form}}
-		<br>
-		<button type="submit"><i class="fa fa-file-invoice-dollar"></i> Rembourser</button>
+		{{ refund_form }}
+		<div class="form-actions"><button type="submit" class="btn btn-primary"><i class="fa fa-undo"></i> Rembourser</button></div>
 	</form>
 </section>
 {% endif %}
-{{forms_media}}
-<script src="{% static 'manage.js' %}"></script>
-{%endblock%}
+{{ forms_media }}
+<script>
+	window.COOPE_POS = {
+		accountMethod: {{ account_method.pk|default:"null" }},
+		urls: {
+			order: "{% url 'gestion:order' %}",
+			user: "{% url 'users:getUser' 0 %}",
+			profile: "{% url 'users:profile' 0 %}",
+			product: "{% url 'gestion:getProduct' 0 %}"
+		}
+	};
+</script>
+<script src="{% static 'manage.js' %}?v=3.15.0"></script>
+{% endblock %}

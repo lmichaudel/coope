@@ -1,33 +1,25 @@
 {% extends "base.html" %}
-{% block entete %}Gestion des écoles{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">Liste des écoles</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Écoles{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Liste des écoles</h2>
+<a class="back-link" href="{% url 'users:index' %}"><i class="fa fa-arrow-left"></i> Gestion des clients</a>
+<section class="card">
+	<header class="card-head">
+		<div class="card-head__text"><h2>Écoles</h2></div>
+		{% if perms.users.add_school %}<a class="btn btn-sm btn-primary" href="{% url 'users:createSchool' %}"><i class="fa fa-plus"></i> Ajouter</a>{% endif %}
 	</header>
-	<a class="button" href="{% url 'users:createSchool' %}"><i class="fa fa-school"></i> Créer une école</a><br><br>
-	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Ecole</th>
-					<th>Administration</th>
-				</tr>
-			</thead>
-			<tbody>
-				{% for school in schools %}
-				<tr>
-					<td>{{ school }}</td>
-					<td>{% if perms.gestion.change_school %}<a class="button small" href="{% url 'users:editSchool' school.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a> {% endif %}{% if perms.gestion.delete_school %}<form method="post" action="{% url 'users:deleteSchool' school.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
-				</tr>
-				{% endfor %}
-			</tbody>
-		</table>
-	</div>
+	<ul class="action-list">
+		{% for school in schools %}
+		<li>
+			<div class="row-flex" style="flex-wrap:nowrap; padding:.5rem .25rem">
+				<span class="action-list__icon"><i class="fa fa-school"></i></span>
+				<span class="action-list__text" style="font-weight:550">{{ school }}</span>
+				{% if perms.users.change_school %}<a class="btn btn-sm" href="{% url 'users:editSchool' school.pk %}"><i class="fa fa-pencil-alt"></i><span class="sr-only">Modifier</span></a>{% endif %}
+				{% if perms.users.delete_school %}<form method="post" action="{% url 'users:deleteSchool' school.pk %}" class="post-link" onsubmit="return confirm(&quot;Supprimer l'école {{ school }} ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-trash"></i><span class="sr-only">Supprimer</span></button></form>{% endif %}
+			</div>
+		</li>
+		{% empty %}
+		<li class="empty">Aucune école.</li>
+		{% endfor %}
+	</ul>
 </section>
 {% endblock %}

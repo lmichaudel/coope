@@ -1,21 +1,24 @@
 {% extends 'base.html' %}
-{% block entete %}Gestion des produits{% endblock %}
-{% block navbar%}
-<ul>
-	<li><a href="#first">Historique du fût</a></li>
-
-</ul>
-{% endblock %}
+{% block entete %}Historique du fût{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Historique du fût {{ keg.name }}</h2>
-	</header>
-	<a href="{% url 'gestion:kegsList' %}">Retour à la liste des fûts</a><br><br>
-	{% for kegH in kegHistory %}
-		<h2>Du {{kegH.openingDate}} au {{kegH.closingDate | default:"?"}}</h2>
-		Quantité vendue : {{ kegH.quantitySold }} L<br>
-		Montant vendu : {{ kegH.amountSold }} €(prix fût : {{keg.amount}} €)<br><br>
-	{% endfor %}
+<a class="back-link" href="{% url 'gestion:kegsList' %}"><i class="fa fa-arrow-left"></i> Fûts</a>
+<section class="card">
+	<header class="card-head"><div class="card-head__text"><h2>{{ keg.name }}</h2><p>Prix du fût : {{ keg.amount }} € · capacité {{ keg.capacity }} L</p></div></header>
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead><tr><th>Période</th><th class="num">Quantité vendue</th><th class="num">Recette</th></tr></thead>
+			<tbody>
+				{% for kegH in kegHistory %}
+				<tr>
+					<td class="cell-title">{{ kegH.openingDate|date:"d/m/Y" }} → {% if kegH.closingDate %}{{ kegH.closingDate|date:"d/m/Y" }}{% else %}<span class="badge badge-success">En cours</span>{% endif %}</td>
+					<td class="num" data-label="Quantité vendue">{{ kegH.quantitySold }} L</td>
+					<td class="num" data-label="Recette">{{ kegH.amountSold }} €</td>
+				</tr>
+				{% empty %}
+				<tr><td colspan="3" class="empty">Ce fût n'a jamais été percuté.</td></tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
 </section>
 {% endblock %}

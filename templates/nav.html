@@ -1,88 +1,81 @@
-<span class="tabulation2">
-	<i class="fa fa-home"></i> <a href="{% url 'homepage' %}">Accueil</a>
-</span>
+{% load vip %}
 {% if request.user.is_authenticated %}
-<span class="tabulation2">
-	<i class="fa fa-user"></i> <a href="{% url 'users:profile' request.user.pk %}">Mon profil</a>
-</span>
-{% if perms.gestion.add_consumptionhistory or perms.gestion.add_refund or perms.gestion.add_reload %}
-<span class="tabulation2">
-	<i class="fa fa-cash-register"></i> <a href="{% url 'gestion:manage' %}">Transactions</a>
-</span>
+<a class="drawer__user" href="{% url 'users:profile' request.user.pk %}">
+	<span class="avatar">{{ request.user.first_name|default:request.user.username|first }}</span>
+	<span>
+		<strong>{{ request.user.first_name|default:request.user.username }} {{ request.user.last_name }}</strong>
+		<span>Solde : {{ request.user.profile.balance }} €</span>
+	</span>
+</a>
 {% endif %}
-{% if perms.auth.add_user or perms.auth.view_user or perms.auth.add_group or perms.auth.view_group or perms.users.add_school or perms.users.view_school %}
-<span class="tabulation2">
-	<i class="fa fa-users"></i> <a href="{% url 'users:index' %}">Gestion des clients</a>
-</span>
-{% endif %}
-{% if perms.gestion.view_product or perms.gestion.add_product or perms.gestion.add_keg or perms.gestion.view_keg or perms.gestion.change_keg or perms.gestion.view_menu or perms.gestion.add_menu %}
-<span class="tabulation2">
-	<i class="fa fa-dolly-flatbed"></i> <a href="{% url 'gestion:productsIndex' %}">Gestion des produits</a>
-</span>
-{% endif %}
-{% if  perms.gestion.change_product %}
-<span class="tabulation2">
-<br>
-	<i class="fa fa-boxes"></i> <a href="{% url 'gestion:stocks' %}">Stocks</a>
-</span>
-{% endif %}
-<span class="tabulation2">
-	<i class="fa fa-list-ol"></i> <a href="{% url 'gestion:ranking' %}">Classement</a>
-</span>
-{% if perms.preferences.change_generalpreferences %}
-<span class="tabulation2">
-	<i class="fa fa-tools"></i> <a href="{% url 'preferences:generalPreferences' %}">Admin</a>
-</span>
-{% endif %}
-{% if request.user.is_staff %}
-<span class="tabulation2">
-		<i class="fa fa-chart-bar"></i> <a href="{% url 'stats' %}">Stats</a>
-</span>
-<span class="tabulation2">
-	<i class="fa fa-business-time"></i> <a href="{% url 'gestion:gen_releve' %}">Relevé</a>
-</span>
-{% endif %}
-{% if perms.preferences.can_divide %}
-<span class="tabulation2">
-	<i class="fa fa-hand-holding-usd"></i> <a href="{% url 'gestion:divide' %}">Répartition</a>
-</span>
-{% endif %}
-{% if perms.users.can_generate_invoices %}
-<span class="tabulation2">
-	<i class="fa fa-file-invoice-dollar"></i> <a href="{% url 'gestion:gen_invoice' %}">Facture</a>
-</span>
-{% endif %}
-{% if perms.preferences.view_cotisation %}
-<span class="tabulation2">
-	<i class="fa fa-calendar-check"></i> <a href="{% url 'preferences:cotisationsIndex' %}">Cotisations</a>
-</span>
-{% endif %}
-{% if perms.preferences.view_paymentmethod %}
-<span class="tabulation2">
-	<i class="fa fa-comments-dollar"></i> <a href="{% url 'preferences:paymentMethodsIndex' %}">Moyens de paiement</a>
-</span>
-{% endif %}
-{% if perms.preferences.view_priceprofile %}
-<span class="tabulation2">
-	<i class="fa fa-search-dollar"></i> <a href="{% url 'preferences:priceProfilesIndex' %}">Profils de prix</a>
-</span>
-<span class="tabulation2">
-	<i class="fa fa-search-dollar"></i> <a href="{% url 'gestion:compute-price' %}">Calcul de prix</a>
-</span>
-{% endif %}
-<span class="tabulation2">
-	<i class="fa fa-bug"></i> <a href="{% url 'preferences:addImprovement' %}">Proposition d'amélioration</a>
-</span>
-{% if perms.preferences.view_improvement %}
-<span class="tabulation2">
-	<i class="fa fa-bug"></i> <a href="{% url 'preferences:improvementsIndex' %}">Améliorations</a>
-</span>
-{% endif %}
-<span class="tabulation2">
-	<i class="fa fa-bed"></i> <a href="{% url 'users:logout' %}">Deconnexion</a>
-</span>
-{% else %}
-<span class="tabulation2">
-	<i class="fa fa-sign-in-alt"></i> <a href="{% url 'users:login' %}">Connexion</a>
-</span>
-{% endif %}
+<div class="drawer__body">
+	{% if request.user.is_authenticated %}
+	<div class="drawer__group">Général</div>
+	<a class="drawer__link" href="{% url 'users:profile' request.user.pk %}"><i class="fa fa-user"></i> Mon profil</a>
+	<a class="drawer__link" href="{% url 'gestion:ranking' %}"><i class="fa fa-trophy"></i> Classement</a>
+
+	{% if perms.gestion.add_consumptionhistory or perms.gestion.add_refund or perms.gestion.add_reload or perms.gestion.change_product or perms.gestion.view_product or perms.gestion.view_keg or perms.gestion.view_menu or perms.gestion.add_product or perms.gestion.add_keg or perms.gestion.add_menu or perms.gestion.view_consumptionhistory %}
+	<div class="drawer__group">Bar</div>
+	{% if perms.gestion.add_consumptionhistory or perms.gestion.add_refund or perms.gestion.add_reload %}
+	<a class="drawer__link" href="{% url 'gestion:manage' %}"><i class="fa fa-cash-register"></i> Caisse</a>
+	{% endif %}
+	{% if perms.gestion.view_product or perms.gestion.add_product or perms.gestion.add_keg or perms.gestion.view_keg or perms.gestion.change_keg or perms.gestion.view_menu or perms.gestion.add_menu %}
+	<a class="drawer__link" href="{% url 'gestion:productsIndex' %}"><i class="fa fa-dolly-flatbed"></i> Produits, fûts et menus</a>
+	{% endif %}
+	{% if perms.gestion.view_keg %}
+	<a class="drawer__link" href="{% url 'gestion:kegsList' %}"><i class="fa fa-beer"></i> Fûts</a>
+	{% endif %}
+	{% if perms.gestion.change_product %}
+	<a class="drawer__link" href="{% url 'gestion:stocks' %}"><i class="fa fa-boxes"></i> Stocks</a>
+	{% endif %}
+	{% if perms.gestion.view_consumptionhistory %}
+	<a class="drawer__link" href="{% url 'gestion:salesStats' %}"><i class="fa fa-chart-line"></i> Statistiques de ventes</a>
+	{% endif %}
+	{% endif %}
+
+	{% if perms.auth.add_user or perms.auth.view_user or perms.auth.add_group or perms.auth.view_group or perms.users.add_school or perms.users.view_school or perms.preferences.view_cotisation %}
+	<div class="drawer__group">Adhérents</div>
+	{% if perms.auth.add_user or perms.auth.view_user or perms.auth.add_group or perms.auth.view_group or perms.users.add_school or perms.users.view_school %}
+	<a class="drawer__link" href="{% url 'users:index' %}"><i class="fa fa-users"></i> Gestion des clients</a>
+	{% endif %}
+	{% if perms.preferences.view_cotisation %}
+	<a class="drawer__link" href="{% url 'preferences:cotisationsIndex' %}"><i class="fa fa-calendar-check"></i> Types de cotisation</a>
+	{% endif %}
+	{% endif %}
+
+	{% if request.user.is_staff or perms.preferences.change_generalpreferences or perms.preferences.can_divide or perms.users.can_generate_invoices or perms.preferences.view_paymentmethod or perms.preferences.view_priceprofile or perms.preferences.view_improvement %}
+	<div class="drawer__group">Administration</div>
+	{% if perms.preferences.change_generalpreferences %}
+	<a class="drawer__link" href="{% url 'preferences:generalPreferences' %}"><i class="fa fa-sliders-h"></i> Réglages du site</a>
+	{% endif %}
+	{% if request.user.is_staff %}
+	<a class="drawer__link" href="{% url 'gestion:gen_releve' %}"><i class="fa fa-file-alt"></i> Relevé de caisse</a>
+	<a class="drawer__link" href="{% url 'stats' %}"><i class="fa fa-chart-bar"></i> Chiffres clés</a>
+	{% endif %}
+	{% if perms.users.can_generate_invoices %}
+	<a class="drawer__link" href="{% url 'gestion:gen_invoice' %}"><i class="fa fa-file-invoice-dollar"></i> Facture</a>
+	{% endif %}
+	{% if perms.preferences.can_divide %}
+	<a class="drawer__link" href="{% url 'gestion:divide' %}"><i class="fa fa-hand-holding-usd"></i> Répartition des cotisations</a>
+	{% endif %}
+	{% if perms.preferences.view_paymentmethod %}
+	<a class="drawer__link" href="{% url 'preferences:paymentMethodsIndex' %}"><i class="fa fa-credit-card"></i> Moyens de paiement</a>
+	{% endif %}
+	{% if perms.preferences.view_priceprofile %}
+	<a class="drawer__link" href="{% url 'preferences:priceProfilesIndex' %}"><i class="fa fa-tags"></i> Profils de prix</a>
+	<a class="drawer__link" href="{% url 'gestion:compute-price' %}"><i class="fa fa-calculator"></i> Calcul de prix</a>
+	{% endif %}
+	{% if perms.preferences.view_improvement %}
+	<a class="drawer__link" href="{% url 'preferences:improvementsIndex' %}"><i class="fa fa-lightbulb"></i> Suggestions reçues</a>
+	{% endif %}
+	{% endif %}
+
+	<div class="drawer__group">Aide</div>
+	<a class="drawer__link" href="{% url 'preferences:addImprovement' %}"><i class="fa fa-bug"></i> Suggérer une amélioration</a>
+	<a class="drawer__link" href="{% url 'about' %}"><i class="fa fa-info-circle"></i> À propos</a>
+	<a class="drawer__link" href="{% url 'users:logout' %}"><i class="fa fa-sign-out-alt"></i> Se déconnecter</a>
+	{% else %}
+	<a class="drawer__link" href="{% url 'users:login' %}"><i class="fa fa-sign-in-alt"></i> Se connecter</a>
+	<a class="drawer__link" href="{% url 'about' %}"><i class="fa fa-info-circle"></i> À propos</a>
+	{% endif %}
+</div>

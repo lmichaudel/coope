@@ -1,36 +1,24 @@
 {% extends "base.html" %}
-{% block entete %}Gestion des cotisations{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">Liste des cotisations</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Types de cotisation{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Liste des cotisations</h2>
+<section class="card">
+	<header class="card-head">
+		<div class="card-head__text"><h2>Types de cotisation</h2></div>
+		{% if perms.preferences.add_cotisation %}<a class="btn btn-sm btn-primary" href="{% url 'preferences:addCotisation' %}"><i class="fa fa-plus"></i> Créer</a>{% endif %}
 	</header>
-	{% if perms.preferences.add_cotisation %}
-	<a class="button" href="{% url 'preferences:addCotisation' %}"><i class="fa fa-plus-square"></i> Créer une cotisation</a><br><br>
-	{% endif %}
 	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Durée de cotisation</th>
-					<th>Prix</th>
-					<th>Pour PhœnixTM</th>
-					<th>Administration</th>
-				</tr>
-			</thead>
+		<table class="responsive">
+			<thead><tr><th>Durée</th><th class="num">Prix</th><th class="num">Part Phœnix</th><th></th></tr></thead>
 			<tbody>
 				{% for cotisation in cotisations %}
 				<tr>
-					<td>{{ cotisation.duration }} jour{{ cotisation.duration|pluralize }}</td>
-					<td>{{ cotisation.amount }} €</td>
-					<td>{{ cotisation.amount_ptm | default:0}} €</td>
-					<td>{% if perms.preferences.change_cotisation %}<a class="button small" href="{% url 'preferences:editCotisation' cotisation.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a> {% endif %}{% if perms.preferences.delete_cotisation %}<form method="post" action="{% url 'preferences:deleteCotisation' cotisation.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
+					<td class="cell-title">{{ cotisation.duration }} jour{{ cotisation.duration|pluralize }}</td>
+					<td class="num" data-label="Prix">{{ cotisation.amount }} €</td>
+					<td class="num" data-label="Part Phœnix">{{ cotisation.amount_ptm|default:0 }} €</td>
+					<td class="actions">{% if perms.preferences.change_cotisation %}<a class="btn btn-sm" href="{% url 'preferences:editCotisation' cotisation.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a> {% endif %}{% if perms.preferences.delete_cotisation %}<form method="post" action="{% url 'preferences:deleteCotisation' cotisation.pk %}" class="post-link" onsubmit="return confirm(&quot;Supprimer ce type de cotisation ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
 				</tr>
+				{% empty %}
+				<tr><td colspan="4" class="empty">Aucun type de cotisation.</td></tr>
 				{% endfor %}
 			</tbody>
 		</table>

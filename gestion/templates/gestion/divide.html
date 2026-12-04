@@ -1,77 +1,38 @@
 {% extends 'base.html' %}
 {% block entete %}Répartition des cotisations{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">Répartition des cotisations</a></li>
-	<li><a href="#second">Historique des répartitions</a></li>
-</ul>
-{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Répartition des cotisations</h2>
-	</header>
-	<section>
-		<div class="table-wrapper">
-			<table>
-				<thead>
-					<tr>
-						<th>Champ</th>
-						<th>Valeur</th>
-					</tr>
-				</thead>
-				<tbody>
-					<tr>
-						<td>Nombre de cotisations non réparties</td>
-						<td>{{total_cotisations}}</td>
-					</tr>
-					<tr>
-						<td>Valeur totale des cotisations non réparties</td>
-						<td>{{total_amount}} €</td>
-					</tr>
-					<tr>
-						<td>Valeur à donner au Club Phœnix Technopôle Metz</td>
-						<td>{{total_amount_ptm}} €</td>
-					</tr>
-				</tbody>
-			</table>
-		</div>
-		<form action="" method="post">
-			{% csrf_token %}
-			<button type="submit"><i class="fa fa-hand-holding-usd"></i> Répartir</button>
-		</form>
-		<p>Attention, cliquer sur ce bouton marquera toutes les cotisations actuellement non réparties comme réparties. L'historique de cette action n'est pas simple à obtenir et l'action peut être considérée comme irreversible.</p>
-	</section>
+<section class="card" id="repartition">
+	<header class="card-head"><div class="card-head__text"><h2>Cotisations à répartir</h2><p>Part des cotisations à reverser au club Phœnix Technopôle Metz.</p></div></header>
+	<div class="stats">
+		<div class="stat"><div class="stat__label">Cotisations non réparties</div><div class="stat__value">{{ total_cotisations }}</div></div>
+		<div class="stat"><div class="stat__label">Montant total</div><div class="stat__value">{{ total_amount }} €</div></div>
+		<div class="stat"><div class="stat__label">À reverser au Phœnix</div><div class="stat__value">{{ total_amount_ptm }} €</div></div>
+	</div>
+	<div class="alert alert-warning">Cette action marque toutes les cotisations non réparties comme réparties. Elle est difficilement réversible.</div>
+	<form action="" method="post" onsubmit="return confirm(&quot;Marquer toutes ces cotisations comme réparties ?&quot;)">
+		{% csrf_token %}
+		<button type="submit" class="btn btn-primary"><i class="fa fa-hand-holding-usd"></i> Répartir</button>
+	</form>
 </section>
-<section id="second" class="main">
-	<header class="major">
-		<h2>Historique des répartitions</h2>
-	</header>
-	<section>
-		<div class="table-wrapper">
-			<table>
-				<thead>
-					<tr>
-						<th>Date</th>
-						<th>Nombre de cotisations</th>
-						<th>Montant des cotisations</th>
-						<th>Montant des cotisations pour le Phœnix</th>
-						<th>Coopeman</th>
-					</tr>
-				</thead>
-				<tbody>
-					{% for divide_history in divide_histories %}
-					<tr>
-						<td>{{ divide_history.date }}</td>
-						<td>{{ divide_history.total_cotisations }}</td>
-						<td>{{ divide_history.total_cotisations_amount }} €</td>
-						<td>{{ divide_history.total_ptm_amount }} €</td>
-						<td>{{ divide_history.coopeman }}</td>
-					</tr>
-					{% endfor %}
-				</tbody>
-			</table>
-		</div>
-	</section>
+<section class="card" id="historique">
+	<header class="card-head"><div class="card-head__text"><h2>Historique des répartitions</h2></div></header>
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead><tr><th>Date</th><th class="num">Cotisations</th><th class="num">Montant</th><th class="num">Part Phœnix</th><th>Par</th></tr></thead>
+			<tbody>
+				{% for divide_history in divide_histories %}
+				<tr>
+					<td class="cell-title">{{ divide_history.date|date:"d/m/Y H:i" }}</td>
+					<td class="num" data-label="Cotisations">{{ divide_history.total_cotisations }}</td>
+					<td class="num" data-label="Montant">{{ divide_history.total_cotisations_amount }} €</td>
+					<td class="num" data-label="Part Phœnix">{{ divide_history.total_ptm_amount }} €</td>
+					<td data-label="Par">{{ divide_history.coopeman }}</td>
+				</tr>
+				{% empty %}
+				<tr><td colspan="5" class="empty">Aucune répartition pour l'instant.</td></tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
 </section>
 {% endblock %}

@@ -1,113 +1,61 @@
 {% extends 'base.html' %}
-{% block entete %}Gestion des utilisateurs{% endblock %}
-{% block navbar%}
-<ul>
-	{% if perms.auth.add_user or perms.auth.view_user %}
-	<li><a href="#first">Utilisateurs</a></li>
-	{% endif %}
-	{% if perms.auth.add_group or perms.auth.view_group %}
-	<li><a href="#second">Groupes</a></li>
-	{% endif %}
-	{% if request.user.is_staff %}
-	<li><a href="#third">Admins</a></li>
-	{% endif %}
-	{% if request.user.is_superuser %}
-	<li><a href="#fourth">Superusers</a></li>
-	{% endif %}
-	{% if perms.users.add_school or perms.users.view_school %}
-	<li><a href="#fifth">Écoles</a></li>
-	{% endif %}
-	{% if perms.aut.view_user %}
-	<li><a href="#sixth">Exportation de données</a></li>
-	{% endif %}
-</ul>
-{% endblock %}
+{% block entete %}Gestion des clients{% endblock %}
 {% block content %}
 {% if perms.auth.add_user or perms.auth.view_user %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Utilisateurs</h2>
-	</header>
-	Actions possibles :
-	<ul>
-		{% if perms.auth.add_user %}
-		<li><a href="{% url 'users:createUser' %}">Ajouter un utilisateur</a></li>
-		{% endif %}
+<section class="card" id="utilisateurs">
+	<header class="card-head"><div class="card-head__text"><h2>Clients</h2></div></header>
+	<ul class="action-list">
+		{% if perms.auth.add_user %}<li><a href="{% url 'users:createUser' %}"><span class="action-list__icon"><i class="fa fa-user-plus"></i></span><span class="action-list__text">Créer un compte</span></a></li>{% endif %}
 		{% if perms.auth.view_user %}
-		<li><a href="{% url 'users:searchUser' %}">Rechercher un utilisateur</a></li>
-		<li><a href="{% url 'users:usersIndex' %}">Lister tous les utilisateurs</a></li>
+		<li><a href="{% url 'users:searchUser' %}"><span class="action-list__icon"><i class="fa fa-search"></i></span><span class="action-list__text">Rechercher un client</span></a></li>
+		<li><a href="{% url 'users:usersIndex' %}"><span class="action-list__icon"><i class="fa fa-list"></i></span><span class="action-list__text">Tous les clients</span></a></li>
 		{% endif %}
 	</ul>
 </section>
 {% endif %}
 {% if perms.auth.add_group or perms.auth.view_group %}
-<section id="second" class="main">
-	<header class="major">
-		<h2>Groupes</h2>
-	</header>
-	Actions possibles :
-	<ul>
-		{% if perms.auth.add_group %}
-		<li><a href="{% url 'users:createGroup' %}">Ajouter un groupe de droit</a></li>
-		{% endif %}
-		{% if perms.auth.view_group %}
-		<li><a href="{% url 'users:groupsIndex' %}">Lister les groupes de droits</a></li>
-		{% endif %}
+<section class="card" id="groupes">
+	<header class="card-head"><div class="card-head__text"><h2>Groupes de droits</h2><p>Les groupes donnent des permissions (barmen, bureau…).</p></div></header>
+	<ul class="action-list">
+		{% if perms.auth.add_group %}<li><a href="{% url 'users:createGroup' %}"><span class="action-list__icon"><i class="fa fa-plus"></i></span><span class="action-list__text">Créer un groupe</span></a></li>{% endif %}
+		{% if perms.auth.view_group %}<li><a href="{% url 'users:groupsIndex' %}"><span class="action-list__icon"><i class="fa fa-layer-group"></i></span><span class="action-list__text">Tous les groupes</span></a></li>{% endif %}
 	</ul>
 </section>
 {% endif %}
 {% if request.user.is_staff %}
-<section id="third" class="main">
-	<header class="major">
-		<h2>Admins</h2>
-	</header>
-	Les admins ont accès à l'interface admin.<br>
-	Actions possibles :
-	<ul>
-		<li><a href="{% url 'users:addAdmin' %}">Ajouter un admin</a></li>
-		<li><a href="{% url 'users:adminsIndex' %}">Lister les admins</a></li>
+<section class="card" id="admins">
+	<header class="card-head"><div class="card-head__text"><h2>Admins</h2><p>Les admins ont accès à l'interface d'administration Django.</p></div></header>
+	<ul class="action-list">
+		<li><a href="{% url 'users:addAdmin' %}"><span class="action-list__icon"><i class="fa fa-user-shield"></i></span><span class="action-list__text">Ajouter un admin</span></a></li>
+		<li><a href="{% url 'users:adminsIndex' %}"><span class="action-list__icon"><i class="fa fa-list"></i></span><span class="action-list__text">Tous les admins</span></a></li>
 	</ul>
 </section>
 {% endif %}
 {% if request.user.is_superuser %}
-<section id="fourth" class="main">
-	<header class="major">
-		<h2>Superusers</h2>
-	</header>
-	Attention : les superusers bypass toutes les vérifications de permissions.<br>
-	Actions possibles :
-	<ul>
-		<li><a href="{% url 'users:addSuperuser' %}">Ajouter un superuser</a></li>
-		<li><a href="{% url 'users:superusersIndex' %}">Lister les superuser</a></li>
+<section class="card" id="superusers">
+	<header class="card-head"><div class="card-head__text"><h2>Superusers</h2><p>Attention : les superusers ont tous les droits, sans aucune vérification.</p></div></header>
+	<ul class="action-list">
+		<li><a href="{% url 'users:addSuperuser' %}"><span class="action-list__icon"><i class="fa fa-user-astronaut"></i></span><span class="action-list__text">Ajouter un superuser</span></a></li>
+		<li><a href="{% url 'users:superusersIndex' %}"><span class="action-list__icon"><i class="fa fa-list"></i></span><span class="action-list__text">Tous les superusers</span></a></li>
 	</ul>
 </section>
 {% endif %}
 {% if perms.users.add_school or perms.users.view_school %}
-<section id="fifth" class="main">
-	<header class="major">
-		<h2>Écoles</h2>
-	</header>
-	Actions possibles :
-	<ul>
-		{% if perms.users.add_school %}
-		<li><a href="{% url 'users:createSchool' %}">Ajouter une école</a></li>
-		{% endif %}
-		{% if perms.users.view_school %}
-		<li><a href="{% url 'users:schoolsIndex' %}">Lister les écoles</a></li>
-		{% endif %}
+<section class="card" id="ecoles">
+	<header class="card-head"><div class="card-head__text"><h2>Écoles</h2></div></header>
+	<ul class="action-list">
+		{% if perms.users.add_school %}<li><a href="{% url 'users:createSchool' %}"><span class="action-list__icon"><i class="fa fa-plus"></i></span><span class="action-list__text">Ajouter une école</span></a></li>{% endif %}
+		{% if perms.users.view_school %}<li><a href="{% url 'users:schoolsIndex' %}"><span class="action-list__icon"><i class="fa fa-school"></i></span><span class="action-list__text">Toutes les écoles</span></a></li>{% endif %}
 	</ul>
 </section>
 {% endif %}
 {% if perms.auth.view_user %}
-<section id="sixth" class="main">
-	<header class="major">
-		<h2>Exportation de données</h2>
-	</header>
-	<form action="{% url 'users:exportCSV' %}" method="POST">
+<section class="card" id="export">
+	<header class="card-head"><div class="card-head__text"><h2>Exporter les données</h2><p>Fichier CSV des clients, lisible dans Excel ou LibreOffice.</p></div></header>
+	<form action="{% url 'users:exportCSV' %}" method="post" class="form-auto">
 		{% csrf_token %}
-		{{export_form}}
-		<br>
-		<button class="button" target="_blank"><i class="fa fa-file-csv"></i> Exporter au format csv</button>
+		{{ export_form }}
+		<div class="form-actions"><button type="submit" class="btn btn-primary"><i class="fa fa-file-csv"></i> Exporter en CSV</button></div>
 	</form>
 </section>
 {% endif %}

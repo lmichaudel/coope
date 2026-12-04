@@ -8,7 +8,7 @@ class LoginForm(forms.Form):
     """
     Form to log in.
     """
-    username = forms.CharField(max_length=255, label="Nom d'utitisateur")
+    username = forms.CharField(max_length=255, label="Nom d'utilisateur")
     password = forms.CharField(max_length=255, widget=forms.PasswordInput, label="Mot de passe")
 
 class CreateUserForm(forms.ModelForm):
@@ -82,7 +82,7 @@ class EditPasswordForm(forms.Form):
     """
     password = forms.CharField(max_length=255, widget=forms.PasswordInput, label="Mot de passe actuel")
     password1 = forms.CharField(max_length=255, widget=forms.PasswordInput, label="Nouveau mot de passe")
-    password2 = forms.CharField(max_length=255, widget=forms.PasswordInput, label="Nouveau mot de passe (répétez)")
+    password2 = forms.CharField(max_length=255, widget=forms.PasswordInput, label="Confirmer le nouveau mot de passe")
 
     def clean_password2(self):
         """
@@ -152,6 +152,6 @@ class ExportForm(forms.Form):
         ('credit', 'Crédit'),
         ('debit', 'Débit')
     )
-    query_type = forms.ChoiceField(choices=QUERY_TYPE_CHOICES, label="Ensemble de la demande")
+    query_type = forms.ChoiceField(choices=QUERY_TYPE_CHOICES, label="Clients à exporter")
     fields = forms.MultipleChoiceField(widget=forms.CheckboxSelectMultiple, choices=FIELDS_CHOICES, label="Champs")
     group = forms.ModelChoiceField(queryset=Group.objects.all(), empty_label="Tous les groupes", required=False, label="Groupe")

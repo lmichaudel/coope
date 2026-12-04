@@ -1,21 +1,18 @@
 {% extends "base.html" %}
-{% block entete %}Amélioration {{improvement.title}}{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">{{improvement.title}}</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Suggestion{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>{{improvement.title}}</h2>
+<a class="back-link" href="{% url 'preferences:improvementsIndex' %}"><i class="fa fa-arrow-left"></i> Suggestions reçues</a>
+<section class="card">
+	<header class="card-head">
+		<div class="card-head__text">
+			<h2>{{ improvement.title }}</h2>
+			<p><span class="badge">{{ improvement.get_mode_display }}</span> {% if improvement.done %}<span class="badge badge-success">Faite</span>{% else %}<span class="badge badge-warning">À faire</span>{% endif %}</p>
+		</div>
 	</header>
-    <a href="{% url 'preferences:improvementsIndex' %}" class="button">Retour à la liste des améliorations</a><br><br>
-	<strong>Titre : </strong> {{improvement.title}}<br>
-    <strong>Type : </strong> {{improvement.get_mode_display}}<br>
-    <strong>Date : </strong> {{improvement.date}}<br>
-    <strong>Fait : </strong> {{improvement.done|yesno:"Oui,Non"}}<br>
-    <strong>Coopeman : </strong> {{improvement.coopeman}}<br>
-    <strong>Description : </strong> {{improvement.description}}<br>
+	<p style="white-space:pre-line">{{ improvement.description }}</p>
+	<dl class="kv">
+		<div><dt>Proposée par</dt><dd>{{ improvement.coopeman }}</dd></div>
+		<div><dt>Date</dt><dd>{{ improvement.date|date:"j F Y à H:i" }}</dd></div>
+	</dl>
 </section>
 {% endblock %}

@@ -23,7 +23,7 @@ from . import views
 
 urlpatterns = [
     path('', views.home, name="home"),
-    path('home', views.homepage, name="homepage"),
+    path('home', views.home),
     path('about', views.about, name="about"),
     path('coope-runner', views.coope_runner, name="coope-runner"),
     path('wall-of-fame/<int:pk>', views.wall_of_fame, name="wall-of-fame"),

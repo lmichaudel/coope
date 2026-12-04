@@ -1,271 +1,284 @@
-total = 0
-products = []
-menus = []
-cotisations = []
-reloads = []
-paymentMethod = null
-balance = 0
-username = ""
-id_user = 0
-listPintes = []
-use_pinte_monitoring = false;
+/*
+ * Cash register (gestion:manage).
+ * A tap on a product adds one unit (quantities are changed in the cart). Everything is charged to the
+ * client's account; the barman can add ONE reload (free amount, paid in cash, Lydia…) to the same
+ * transaction, so a client can buy "directly" by reloading what is missing. The order is posted to
+ * gestion:order: user, paymentMethod (the account), order, menus, cotisations, reloads (JSON).
+ */
+(function ($) {
+	"use strict";
+	var config = window.COOPE_POS;
+	var state = {
+		userId: null,
+		balance: null,
+		isAdherent: true,
+		products: [],     // {pk, name, amount, quantity}
+		menus: [],        // {pk, name, amount, quantity}
+		cotisations: [],  // {pk, name, amount, quantity}
+		reload: 0         // amount reloaded with the order (paid with the selected reload method)
+	};
+	var sending = false;
 
-function nb_pintes(){
-	// Number of pints to allocate, computed from the current quantities
-	n = 0;
-	for(k=0; k<products.length; k++){
-		n += products[k].quantity * products[k].nb_pintes;
+	function euros(value) {
+		return Number(value).toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " €";
 	}
-	for(k=0; k<menus.length; k++){
-		n += menus[k].quantity * menus[k].nb_pintes;
+	function cents(value) {
+		return Math.round(value * 100) / 100;
 	}
-	return n;
-}
+	function url(name, pk) {
+		return config.urls[name].replace(/0$/, String(pk));
+	}
+	function toast(message, kind) {
+		window.coopeToast(message, kind);
+	}
 
-function get_config(){
-	res = $.get("../preferences/getConfig", function(data){
-		use_pinte_monitoring = data.use_pinte_monitoring;
-	});
-}
-
-function get_product(id){
-	res = $.get("getProduct/" + id, function(data){
-		add_product(data.pk, data.name, data.amount, data.needQuantityButton, data.nb_pintes);
-	});
-}
-
-function get_menu(id){
-	res = $.get("getMenu/" + id, function(data){
-		add_menu(data.pk, data.name, data.amount, data.nb_pintes);
-	});
-}
-
-function get_cotisation(id){
-	res = $.get("../preferences/getCotisation/" + id, function(data){
-		add_cotisation(data.pk, data.duration, data.amount);
-	});
-}
-
-function add_product(pk, name, amount, needQuantityButton, nb_pintes){
-	exist = false
-	index = -1;
-	for(k=0;k < products.length; k++){
-		if(products[k].pk == pk){
-			exist = true
-			index = k
+	// ------------------------------------------------------------------ cart model
+	function listFor(kind) {
+		return {product: state.products, menu: state.menus, cotisation: state.cotisations}[kind];
+	}
+	function addItem(kind, item, quantity) {
+		var list = listFor(kind);
+		var existing = list.find(function (line) { return line.pk === item.pk; });
+		if (existing) {
+			existing.quantity += quantity;
+		} else {
+			list.push($.extend({}, item, {quantity: quantity}));
 		}
+		render();
 	}
-	if(needQuantityButton){
-		quantity = parseInt(window.prompt("Quantité ?",""));
-	}else{
-		quantity = 1;
+	function lines() {
+		var all = [];
+		state.cotisations.forEach(function (l, i) { all.push({list: "cotisations", index: i, name: l.name, unit: l.amount, quantity: l.quantity}); });
+		state.products.forEach(function (l, i) { all.push({list: "products", index: i, name: l.name, unit: l.amount, quantity: l.quantity}); });
+		state.menus.forEach(function (l, i) { all.push({list: "menus", index: i, name: l.name, unit: l.amount, quantity: l.quantity, sub: "Menu"}); });
+		return all;
 	}
-	if(quantity == null || !Number.isInteger(quantity) || quantity < 0){
-		quantity = 1;
+	function total() {
+		return cents(lines().reduce(function (sum, l) { return sum + l.unit * l.quantity; }, 0));
 	}
-	if(exist){
-		products[index].quantity += quantity;
-	}else{
-		products.push({"pk": pk, "name": name, "amount": amount, "quantity": quantity, "nb_pintes": nb_pintes});
+	function itemCount() {
+		return lines().reduce(function (sum, l) { return sum + l.quantity; }, 0);
 	}
-	generate_html()
-}
+	// what the client still has to reload for the order to go through (0 if the balance is enough)
+	function missing() {
+		if (state.balance === null) { return 0; }
+		return Math.max(0, cents(total() - state.balance - state.reload));
+	}
+	function reloadMethod() {
+		var $method = $("#reload-methods .is-active");
+		return {pk: parseInt($method.data("payment"), 10), name: String($method.data("payment-name"))};
+	}
+	function clearCart() {
+		state.products = [];
+		state.menus = [];
+		state.cotisations = [];
+		setReload(0);
+		showReload(false);
+	}
 
-function add_menu(pk, name, amount, nb_pintes){
-	exist = false;
-	index = -1;
-	for(k=0; k < menus.length; k++){
-		if(menus[k].pk == pk){
-			exist = true;
-			index = k;
+	// ------------------------------------------------------------------ rendering
+	function render() {
+		var all = lines();
+		var $lines = $("#cart-lines").empty();
+		all.forEach(function (l) {
+			var $li = $('<li class="cart__line"></li>');
+			var $name = $('<div class="cart__line-name"></div>').text(l.name);
+			$name.append($("<small></small>").text((l.sub ? l.sub + " · " : "") + euros(l.unit)));
+			var $stepper = $('<div class="stepper"></div>')
+				.append($('<button type="button" aria-label="Moins">−</button>').on("click", function () { setQuantity(l, l.quantity - 1); }))
+				.append($('<input type="number" min="0" inputmode="numeric" aria-label="Quantité">').val(l.quantity).on("change", function () { setQuantity(l, parseInt(this.value, 10) || 0); }))
+				.append($('<button type="button" aria-label="Plus">+</button>').on("click", function () { setQuantity(l, l.quantity + 1); }));
+			var $total = $('<div class="cart__line-total"></div>').text(euros(l.unit * l.quantity));
+			$lines.append($li.append($name, $stepper, $total));
+		});
+		var count = itemCount();
+		var t = total();
+		var lack = missing();
+		$("#cart-empty").toggle(all.length === 0);
+		$("#cart-count").text(count === 0 ? (state.reload ? "Rechargement seul" : "Panier vide") : count + " article" + (count > 1 ? "s" : ""));
+		$("#cart-total").text(euros(t));
+		$("#sum-total").text(euros(t));
+		$("#sum-reload-row").prop("hidden", !state.reload);
+		$("#sum-reload").text("+" + euros(state.reload) + " · " + reloadMethod().name);
+		if (state.balance === null) {
+			$("#sum-balance, #sum-after").text("—");
+		} else {
+			var after = cents(state.balance + state.reload - t);
+			$("#sum-balance").text(euros(state.balance));
+			$("#sum-after").text(euros(after)).css("color", after < 0 ? "var(--red)" : "");
 		}
-	}
-	if(exist){
-		menus[index].quantity += 1;
-	}else{
-		menus.push({"pk": pk, "name": name, "amount": amount, "quantity":1, "nb_pintes": nb_pintes});
-	}
-	generate_html();
-}
-
-function add_cotisation(pk, duration, amount){
-	exist = false;
-	index = -1;
-	for(k=0; k < cotisations.length; k++){
-		if(cotisations[k].pk == pk){
-			exist = true;
-			index = k;
-		}
-	}
-	if(exist){
-		cotisations[index].quantity += 1;
-	}else{
-		cotisations.push({"pk": pk, "duration": duration, "amount": amount, "quantity":1});
-	}
-	generate_html();
-}
-
-function add_reload(value, payment_method, payment_method_name){
-	exist = false;
-	index = -1;
-	for(k=0; k < reloads.length; k++){
-		if(reloads[k].value == value && reloads[k].payment_method == payment_method){
-			exist = true;
-			index = k;
-		}
-	}
-	if(exist){
-		reloads[index].quantity += 1;
-	}else{
-		reloads.push({"value": value, "quantity": 1, "payment_method": payment_method, "payment_method_name": payment_method_name});
-	}
-	generate_html();
-}
-
-function generate_html(){
-	html = "";
-	for(k=0;k<cotisations.length;k++){
-		cotisation = cotisations[k];
-		html += '<tr><td></td><td>Cotisation ' + String(cotisation.duration) + ' jours</td><td>' + String(cotisation.amount) + ' €</td><td><input type="number" data-target="' + String(k) + '" onChange="updateCotisationInput(this)" value="' + String(cotisation.quantity) + '"/></td><td>' + String(Number((cotisation.quantity * cotisation.amount).toFixed(2))) + ' €</td></tr>';
-	}
-	for(k=0;k<reloads.length;k++){
-		reload = reloads[k];
-		html += '<tr><td>Rechargement ' + String(reload.payment_method_name) + " " + String(reload.value) + ' €</td><td>-' + String(reload.value) + ' €</td><td><input type="number" data-target="' + String(k) + '" onChange="updateReloadInput(this)" value="' + String(reload.quantity) + '"/></td><td>-' + String(Number((reload.quantity * reload.value).toFixed(2))) + ' €</td></tr>';
-	}
-	for(k=0;k<products.length;k++){
-		product = products[k]
-		html += '<tr><td>' + product.name + '</td><td>' + String(product.amount) + ' €</td><td><input type="number" data-target="' + String(k) + '" onChange="updateInput(this)" value="' + String(product.quantity) + '"/></td><td>' + String(Number((product.quantity * product.amount).toFixed(2))) + ' €</td></tr>';
-	}
-	for(k=0; k<menus.length;k++){
-		menu = menus[k]
-		html += '<tr><td>' + menu.name + '</td><td>' + String(menu.amount) + ' €</td><td><input type="number" data-target="' + String(k) + '" onChange="updateMenuInput(this)" value="' + String(menu.quantity) + '"/></td><td>' + String(Number((menu.quantity * menu.amount).toFixed(2))) + ' €</td></tr>';
-	}
-	$("#items").html(html);
-	updateTotal();
-}
-
-function updateTotal(){
-	total = 0
-	for(k=0;k<products.length;k++){
-		total += products[k].quantity * products[k].amount;
-	}
-	for(k=0; k<menus.length;k++){
-		total += menus[k].quantity * menus[k].amount;
-	}
-	for(k=0; k<cotisations.length;k++){
-		total += cotisations[k].quantity * cotisations[k].amount;
-	}
-	for(k=0; k<reloads.length;k++){
-		total -= reloads[k].quantity * reloads[k].value;
-	}
-	$("#totalAmount").text(String(Number(total.toFixed(2))) + "€")
-	totalAfter = balance - total
-	$("#totalAfter").text(String(Number(totalAfter.toFixed(2))) + "€")
-}
-
-function updateInput(a){
-	quantity = Math.max(0, parseInt(a.value) || 0)
-	k = parseInt(a.getAttribute("data-target"))
-	products[k].quantity = quantity
-	generate_html()
-}
-
-function updateMenuInput(a){
-	quantity = Math.max(0, parseInt(a.value) || 0);
-	k = parseInt(a.getAttribute("data-target"));
-	menus[k].quantity = quantity;
-	generate_html();
-}
-
-function updateCotisationInput(a){
-	quantity = Math.max(0, parseInt(a.value) || 0);
-	k = parseInt(a.getAttribute("data-target"));
-	cotisations[k].quantity = quantity;
-	generate_html();
-}
-
-function updateReloadInput(a){
-	quantity = Math.max(0, parseInt(a.value) || 0);
-	k = parseInt(a.getAttribute("data-target"));
-	reloads[k].quantity = quantity;
-	generate_html();
-}
-
-$(document).ready(function(){
-	$(".cotisation-hidden").hide();
-	get_config();
-
-	$(".product").click(function(){
-		product = get_product($(this).attr('target'));
-	});
-
-	$(".menu").click(function(){
-		menu = get_menu($(this).attr('target'));
-	});
-
-	$(".cotisation").click(function(){
-		cotisation = get_cotisation($(this).attr('target'));
-	});
-
-	$(".reload").click(function(){
-		add_reload(parseInt($(this).attr('target')), parseInt($(this).attr('data-payment')), $(this).attr('data-payment-name'));
-	})
-
-	$("#id_client").on('change', function(){
-		id_user = $("#id_client").val();
-		$.get("/users/getUser/" + id_user, function(data){
-		balance = data.balance;
-		username = data.username;
-		is_adherent = data.is_adherent;
-		$("#balance").html(balance + "€");
-		if(!is_adherent){
-			$(".cotisation-hidden").show();
-		}else{
-			$(".cotisation-hidden").hide();
-		}
-		updateTotal();
-	}).fail(function(){
-		alert("Une erreur inconnue est survenue");
-		window.location.reload()
-	});
-	});
-
-	$("#id_product").on('change', function(){
-		product = get_product(parseInt($("#id_product").val()));		
-	});
-
-	$(".pay_button").click(function(){
-		listPintes = [];
-		nbPintes = nb_pintes();
-		if(use_pinte_monitoring){
-			message = "Il reste " + nbPintes.toString() + " pintes à renseigner. Numéro de la pinte ?"
-			while(nbPintes > 0){
-				id_pinte = window.prompt(message,"");
-				if(id_pinte == null){
-					return; 
-				}else{
-					id_pinte = parseInt(id_pinte);
-					if(!Number.isInteger(id_pinte) || id_pinte < 0){
-						message = "Numéro incorrect. Il reste " + nbPintes.toString() + " pintes à renseigner. Numéro de la pinte ?";
-					}else{
-						listPintes.push(id_pinte)
-						nbPintes -= 1;
-						message = "Il reste " + nbPintes.toString() + " pintes à renseigner. Numéro de la pinte ?"
-					}
+		$("#cart-missing").prop("hidden", lack === 0).find("b").text(euros(lack));
+		$("#confirm").prop("disabled", sending || (!all.length && !state.reload) || lack > 0);
+		// quantity badges on the product buttons
+		$(".pos-item__count").remove();
+		[["product", state.products], ["menu", state.menus], ["cotisation", state.cotisations]].forEach(function (pair) {
+			pair[1].forEach(function (l) {
+				if (l.quantity > 0) {
+					$('.pos-item[data-kind="' + pair[0] + '"][data-pk="' + l.pk + '"]').append($('<span class="pos-item__count"></span>').text(l.quantity));
 				}
-			}
+			});
+		});
+	}
+	function setQuantity(line, quantity) {
+		quantity = Math.max(0, quantity);
+		var list = state[line.list];
+		if (quantity === 0) {
+			list.splice(line.index, 1);
+		} else {
+			list[line.index].quantity = quantity;
 		}
-		$.post("order", {"user":id_user, "paymentMethod": $(this).attr('data-payment'), "order_length": products.length + menus.length + cotisations.length + reloads.length, "order": JSON.stringify(products), "amount": total, "menus": JSON.stringify(menus), "listPintes": JSON.stringify(listPintes), "cotisations": JSON.stringify(cotisations), "reloads": JSON.stringify(reloads)}, function(data){
-			if(data == "fame"){
-				document.location.href="../wall-of-fame/"+id_user; 
-			}else{
-				alert(data);
-				location.reload();
-			}
-		}).fail(function(data){
-			alert("Impossible d'effectuer la transaction. Veuillez contacter le trésorier ou le président");
-			console.log(data);
-			location.reload();
+		render();
+	}
+
+	// ------------------------------------------------------------------ catalogue
+	function itemFromButton($button) {
+		return {
+			pk: parseInt($button.data("pk"), 10),
+			name: String($button.data("name")),
+			amount: parseFloat($button.data("amount"))
+		};
+	}
+	$(".pos-item").on("click", function () {
+		var $button = $(this);
+		$button.removeClass("is-bumped");
+		void this.offsetWidth;
+		$button.addClass("is-bumped");
+		addItem($button.data("kind"), itemFromButton($button), 1);
+	});
+
+	// product picked in the search field
+	$("#id_product").on("change", function () {
+		var pk = parseInt($(this).val(), 10);
+		if (!pk) { return; }
+		var $select = $(this);
+		$.get(url("product", pk), function (data) {
+			addItem("product", {pk: data.pk, name: data.name, amount: data.amount}, 1);
+			$select.val(null).trigger("change.select2");
 		});
 	});
-});
+
+	// ------------------------------------------------------------------ reload with the order
+	function parseAmount(text) {
+		return cents(Math.max(0, parseFloat(String(text).replace(",", ".")) || 0));
+	}
+	function setReload(value) {
+		state.reload = cents(Math.max(0, value || 0));
+		$("#reload-amount").val(state.reload ? state.reload.toFixed(2).replace(".", ",") : "");
+		render();
+	}
+	$("#reload-amount").on("input", function () {
+		state.reload = parseAmount(this.value);
+		render();
+	}).on("change", function () { setReload(parseAmount(this.value)); });
+	// the reload is rare: folded behind a discreet link, folded again when cancelled
+	function showReload(open) {
+		$("#reload-box").prop("hidden", !open);
+		$("#reload-open").prop("hidden", open);
+		if (open) {
+			setTimeout(function () { $("#reload-amount").trigger("focus"); }, 30);
+		}
+	}
+	$("#reload-open, #reload-open-missing").on("click", function () { showReload(true); });
+	$("#reload-clear").on("click", function () { setReload(0); showReload(false); });
+	$("#reload-methods button").on("click", function () {
+		$("#reload-methods button").removeClass("is-active").attr("aria-checked", "false");
+		$(this).addClass("is-active").attr("aria-checked", "true");
+		render();
+	});
+
+	// ------------------------------------------------------------------ client
+	$("#id_client").on("change", function () {
+		var pk = $(this).val();
+		if (!pk) {
+			state.userId = null;
+			state.balance = null;
+			$("#client-info").prop("hidden", true);
+			$("#pos-cotisations").prop("hidden", true);
+			render();
+			return;
+		}
+		$.get(url("user", pk), function (data) {
+			state.userId = pk;
+			state.balance = data.balance;
+			state.isAdherent = data.is_adherent;
+			$("#balance").text(euros(data.balance)).toggleClass("is-negative", data.balance < 0);
+			$("#client-status")
+				.text(data.is_adherent ? "Adhérent" : "Non adhérent")
+				.attr("class", "badge " + (data.is_adherent ? "badge-success" : "badge-warning"));
+			$("#client-profile").attr("href", url("profile", pk));
+			$("#client-info").prop("hidden", false);
+			$("#pos-cotisations").prop("hidden", data.is_adherent);
+			render();
+		}).fail(function () {
+			toast("Impossible de récupérer les informations du client.", "error");
+		});
+	});
+
+	// ------------------------------------------------------------------ cart sheet (phones)
+	$("#cart-bar").on("click", function () {
+		if (window.matchMedia("(min-width: 900px)").matches) { return; }
+		var open = !$("#cart").hasClass("is-open");
+		$("#cart").toggleClass("is-open", open);
+		$("#cart-toggle").attr("aria-expanded", open).find("span").text(open ? "Fermer" : "Commande");
+	});
+	$("#cart-clear").on("click", function () {
+		if ((lines().length || state.reload) && window.confirm("Vider la commande en cours ?")) { clearCart(); }
+	});
+
+	// ------------------------------------------------------------------ confirmation
+	$("#confirm").on("click", function () {
+		if (sending) { return; }
+		if (!state.userId) {
+			toast("Choisissez d'abord un client.", "error");
+			$("#cart").removeClass("is-open");
+			$("html, body").animate({scrollTop: 0}, 200);
+			$("#id_client").select2("open");
+			return;
+		}
+		if (!lines().length && !state.reload) {
+			toast("La commande est vide.", "error");
+			return;
+		}
+		if (missing() > 0) {
+			toast("Solde insuffisant : il manque " + euros(missing()) + ". Ajoutez un rechargement.", "error");
+			return;
+		}
+		send();
+	});
+
+	function setSending(value) {
+		sending = value;
+		render();
+	}
+	function send() {
+		setSending(true);
+		var reloads = state.reload ? [{value: state.reload, quantity: 1, payment_method: reloadMethod().pk}] : [];
+		$.post(config.urls.order, {
+			user: state.userId,
+			paymentMethod: config.accountMethod,
+			order: JSON.stringify(state.products),
+			menus: JSON.stringify(state.menus),
+			cotisations: JSON.stringify(state.cotisations),
+			reloads: JSON.stringify(reloads),
+			amount: total()
+		}).done(function (data) {
+			if (data === "fame") {
+				window.location.href = "/wall-of-fame/" + state.userId;
+				return;
+			}
+			if (/^Impossible/.test(data)) {
+				// business error: keep the cart so that the barman can fix it
+				toast(data, "error");
+				setSending(false);
+				return;
+			}
+			window.coopeToastAfterReload(data, "success");
+			window.location.reload();
+		}).fail(function () {
+			toast("La transaction n'a pas pu être enregistrée. Contactez le trésorier ou le président.", "error");
+			setSending(false);
+		});
+	}
+
+	render();
+})(jQuery);

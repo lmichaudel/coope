@@ -43,7 +43,7 @@ Variables : `COOPE_SECRET_KEY`, `COOPE_DEBUG`, `COOPE_ALLOWED_HOSTS`, `COOPE_DB_
 
 - Les vues sont des fonctions empilant `@active_required @login_required @permission_required(...)`
   (voir `coopeV3/acl.py`). Garder cet ordre.
-- Les soldes sont des **compteurs dénormalisés** sur `Profile` (`credit`, `debit`, `direct_debit`) mis à
+- Les soldes sont des **compteurs dénormalisés** sur `Profile` (`credit`, `debit`) mis à
   jour à la main dans les vues : toute opération ou annulation doit modifier le compteur ET l'historique
   ET `Consumption` (total par produit) ET `KegHistory` pour les pressions ET le stock. Voir ARCHITECTURE.md.
 - Sauvegarder le profil via `user.save()` (un signal `post_save` sur User sauve `user.profile`).

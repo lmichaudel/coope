@@ -77,14 +77,6 @@ class GeneralPreferences(models.Model):
     """
     The name of the people in charge of the club
     """
-    use_pinte_monitoring = models.BooleanField(default=False, verbose_name="Suivi de pintes")
-    """
-    If True, alert will be displayed to allocate pints during order
-    """
-    lost_pintes_allowed = models.PositiveIntegerField(default=0, verbose_name="Nombre de pintes perdus admises")
-    """
-    If > 0, a user will be blocked if he has losted more pints than the value
-    """
     floating_buttons = models.BooleanField(default=False, verbose_name="Boutons flottants")
     """
     If True, displays floating paymentButtons on the :func:`~gestion.views.manage` view.

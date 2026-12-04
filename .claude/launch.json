@@ -4,8 +4,24 @@
     {
       "name": "coope",
       "runtimeExecutable": "./venv/bin/python",
-      "runtimeArgs": ["manage.py", "runserver", "8000"],
+      "runtimeArgs": [
+        "manage.py",
+        "runserver",
+        "8000"
+      ],
       "port": 8000
+    },
+    {
+      "name": "coope-8001",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "COOPE_DISABLE_DEBUG_TOOLBAR=1",
+        "./venv/bin/python",
+        "manage.py",
+        "runserver",
+        "8001"
+      ],
+      "port": 8001
     }
   ]
 }

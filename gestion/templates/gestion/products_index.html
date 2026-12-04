@@ -1,116 +1,50 @@
 {% extends 'base.html' %}
-{% block entete %}Gestion des produits{% endblock %}
-{% block navbar%}
-<ul>
-	{% if perms.gestion.add_category or perms.gestion.view_category %}
-	<li><a href="#fifth">Catégories</a></li>
-	{% endif %}
-	{% if perms.gestion.add_product or perms.gestion.view_product %}
-	<li><a href="#first">Produits</a></li>
-	{% endif %}
-	{% if perms.gestion.add_keg or perms.gestion.open_keg or perms.gestion.close_keg or perms.gestion.view_keg %}
-	<li><a href="#second">Futs</a></li>
-	{% endif %}
-	{% if perms.gestion.add_menu or perms.gestion.view_menu %}
-	<li><a href="#third">Menus</a></li>
-	{% endif %}	
-	{% if perms.gestion.add_pinte or perms.gestion.change_pinte or perms.gestion.view_pinte or perms.auth.view_user %}
-	<li><a href="#fourth">Pintes</a></li>
-	{% endif %}
-</ul>
-{% endblock %}
+{% block entete %}Produits, fûts et menus{% endblock %}
 {% block content %}
-{% if perms.gestion.add_category or perms.gestion.view_category %}
-<section id="fifth" class="main">
-	<header class="major">
-		<h2>Catégories</h2>
-	</header>
-	Actions possibles :
-	<ul>
-		{% if perms.gestion.add_category %}
-		<li><a href="{% url 'gestion:addCategory' %}">Créer une catégorie</a></li>
+{% if perms.gestion.add_product or perms.gestion.view_product %}
+<section class="card" id="produits">
+	<header class="card-head"><div class="card-head__text"><h2>Produits</h2></div></header>
+	<ul class="action-list">
+		{% if perms.gestion.add_product %}<li><a href="{% url 'gestion:addProduct' %}"><span class="action-list__icon"><i class="fa fa-plus"></i></span><span class="action-list__text">Créer un produit</span></a></li>{% endif %}
+		{% if perms.gestion.view_product %}
+		<li><a href="{% url 'gestion:searchProduct' %}"><span class="action-list__icon"><i class="fa fa-search"></i></span><span class="action-list__text">Rechercher un produit</span></a></li>
+		<li><a href="{% url 'gestion:productsList' %}"><span class="action-list__icon"><i class="fa fa-list"></i></span><span class="action-list__text">Tous les produits</span></a></li>
 		{% endif %}
-		{% if perms.gestion.view_category %}
-		<li><a href="{% url 'gestion:searchCategory' %}">Rechercher une catégorie</a></li>
-		<li><a href="{% url 'gestion:categoriesList' %}">Lister toutes les catégories</a></li>
-		{% endif %}
+		{% if perms.gestion.change_product %}<li><a href="{% url 'gestion:stocks' %}"><span class="action-list__icon"><i class="fa fa-boxes"></i></span><span class="action-list__text">Stocks</span></a></li>{% endif %}
 	</ul>
 </section>
 {% endif %}
-{% if perms.gestion.add_product or perms.gestion.view_product %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Produits</h2>
-	</header>
-	Actions possibles :
-	<ul>
-		{% if perms.gestion.add_product %}
-		<li><a href="{% url 'gestion:addProduct' %}">Créer un produit</a></li>
-		{% endif %}
-		{% if perms.gestion.view_product %}
-		<li><a href="{% url 'gestion:searchProduct' %}">Rechercher un produit</a></li>
-		<li><a href="{% url 'gestion:productsList' %}">Lister tous les produits</a></li>
+{% if perms.gestion.add_category or perms.gestion.view_category %}
+<section class="card" id="categories">
+	<header class="card-head"><div class="card-head__text"><h2>Catégories</h2></div></header>
+	<ul class="action-list">
+		{% if perms.gestion.add_category %}<li><a href="{% url 'gestion:addCategory' %}"><span class="action-list__icon"><i class="fa fa-plus"></i></span><span class="action-list__text">Créer une catégorie</span></a></li>{% endif %}
+		{% if perms.gestion.view_category %}
+		<li><a href="{% url 'gestion:searchCategory' %}"><span class="action-list__icon"><i class="fa fa-search"></i></span><span class="action-list__text">Rechercher une catégorie</span></a></li>
+		<li><a href="{% url 'gestion:categoriesList' %}"><span class="action-list__icon"><i class="fa fa-tags"></i></span><span class="action-list__text">Toutes les catégories</span></a></li>
 		{% endif %}
 	</ul>
 </section>
 {% endif %}
 {% if perms.gestion.add_keg or perms.gestion.open_keg or perms.gestion.close_keg or perms.gestion.view_keg %}
-<section id="second" class="main">
-	<header class="major">
-		<h2>Futs</h2>
-	</header>
-	Actions possibles :
-	<ul>
-		{% if perms.gestion.add_keg %}
-		<li><a href="{% url 'gestion:addKeg' %}">Créer un fut</a></li>
-		{% endif %}
-		{% if perms.gestion.open_keg %}
-		<li><a href="{% url 'gestion:openKeg' %}">Percuter un fut</a></li>
-		{% endif %}
-		{% if perms.gestion.close_keg %}
-		<li><a href="{% url 'gestion:closeKeg' %}">Fermer un fût</a></li>
-		{% endif %}
-		{% if perms.gestion.view_keg %}
-		<li><a href="{% url 'gestion:kegsList' %}">Lister les futs</a></li>
-		{% endif %}
+<section class="card" id="futs">
+	<header class="card-head"><div class="card-head__text"><h2>Fûts</h2></div></header>
+	<ul class="action-list">
+		{% if perms.gestion.open_keg %}<li><a href="{% url 'gestion:openKeg' %}"><span class="action-list__icon"><i class="fa fa-fill-drip"></i></span><span class="action-list__text">Percuter un fût</span></a></li>{% endif %}
+		{% if perms.gestion.close_keg %}<li><a href="{% url 'gestion:closeKeg' %}"><span class="action-list__icon"><i class="fa fa-fill"></i></span><span class="action-list__text">Fermer un fût</span></a></li>{% endif %}
+		{% if perms.gestion.add_keg %}<li><a href="{% url 'gestion:addKeg' %}"><span class="action-list__icon"><i class="fa fa-plus"></i></span><span class="action-list__text">Créer un fût</span></a></li>{% endif %}
+		{% if perms.gestion.view_keg %}<li><a href="{% url 'gestion:kegsList' %}"><span class="action-list__icon"><i class="fa fa-beer"></i></span><span class="action-list__text">Tous les fûts</span></a></li>{% endif %}
 	</ul>
 </section>
 {% endif %}
 {% if perms.gestion.add_menu or perms.gestion.view_menu %}
-<section id="third" class="main">
-	<header class="major">
-		<h2>Menus</h2>
-	</header>
-	Actions possibles :
-	<ul>
-		{% if perms.gestion.add_menu %}
-		<li><a href="{% url 'gestion:addMenu' %}">Créer un menu</a></li>
-		{% endif %}
+<section class="card" id="menus">
+	<header class="card-head"><div class="card-head__text"><h2>Menus</h2></div></header>
+	<ul class="action-list">
+		{% if perms.gestion.add_menu %}<li><a href="{% url 'gestion:addMenu' %}"><span class="action-list__icon"><i class="fa fa-plus"></i></span><span class="action-list__text">Créer un menu</span></a></li>{% endif %}
 		{% if perms.gestion.view_menu %}
-		<li><a href="{% url 'gestion:searchMenu' %}">Rechercher un menu</a></li>
-		<li><a href="{% url 'gestion:menusList' %}">Lister les menus</a></li>
-		{% endif %}
-	</ul>
-</section>
-{% endif %}
-{% if perms.gestion.add_pinte or perms.gestion.change_pinte or perms.gestion.view_pinte or perms.auth.view_user %}
-<section id="fourth" class="main">
-	<header class="major">
-		<h2>Pintes</h2>
-	</header>
-	Actions possibles :
-	<ul>
-		{% if perms.gestion.add_pinte %}
-		<li><a href="{% url 'gestion:addPintes' %}">Créer une ou plusieurs pintes</a></li>
-		{% endif %}
-		{% if perms.gestion.change_pinte %}
-		<li><a href="{% url 'gestion:releasePintes' %}">Libérer des pintes</a></li>
-		{% endif %}
-		{% if perms.gestion.view_pinte %}
-		<li><a href="{% url 'gestion:pintesList' %}">Lister les pintes</a></li>
-		{% endif %}
-		{% if perms.auth.view_user %}
-		<li><a href="{% url 'gestion:pintesUserList' %}">Lister les utilisateurs n'ayant pas rendu leurs pintes</a></li>
+		<li><a href="{% url 'gestion:searchMenu' %}"><span class="action-list__icon"><i class="fa fa-search"></i></span><span class="action-list__text">Rechercher un menu</span></a></li>
+		<li><a href="{% url 'gestion:menusList' %}"><span class="action-list__icon"><i class="fa fa-hamburger"></i></span><span class="action-list__text">Tous les menus</span></a></li>
 		{% endif %}
 	</ul>
 </section>

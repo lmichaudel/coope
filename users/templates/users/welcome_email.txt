@@ -1,11 +1,12 @@
-Bonjour {{user.username}},
+Bonjour {{ user.username }},
 
-Vous venez de créer votre compte sur le logiciel de gestion de l'association Coopé Technopôle Metz. Pour finir votre adhésion à l'association, vous devez
-- lire et accepter les statuts et le règlement intérieur (disponibles en pièces jointes),
-- vous acquittez d'une cotisation auprès de l'un de nos membres actifs.
+Votre compte vient d'être créé sur le site de gestion de la Coopé Technopôle Metz. Pour finaliser votre adhésion à l'association, il vous reste à :
+- lire et accepter les statuts et le règlement intérieur (en pièces jointes) ;
+- régler votre cotisation auprès de l'un de nos membres actifs.
 
-Vous pouvez accéder à votre compte sur {{procotol}}://{{domain}} après avoir activé votre mot de passe avec le lien suivant : 
+Pour accéder à votre compte sur {{ protocol }}://{{ domain }}, choisissez d'abord votre mot de passe grâce au lien suivant :
 
 {{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}
 
-Le Staff Coopé Technopôle Metz
+À bientôt au bar !
+L'équipe de la Coopé Technopôle Metz

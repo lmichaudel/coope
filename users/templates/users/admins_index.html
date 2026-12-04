@@ -1,35 +1,23 @@
 {% extends "base.html" %}
-{% block entete %}Gestion des admins{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">Liste des admins</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Admins{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Liste des admins</h2>
+<a class="back-link" href="{% url 'users:index' %}"><i class="fa fa-arrow-left"></i> Gestion des clients</a>
+<section class="card">
+	<header class="card-head">
+		<div class="card-head__text"><h2>Admins</h2><p>Accès à l'interface d'administration Django.</p></div>
+		<a class="btn btn-sm btn-primary" href="{% url 'users:addAdmin' %}"><i class="fa fa-user-plus"></i> Ajouter</a>
 	</header>
-	<a class="button" href="{% url 'users:addAdmin' %}"><i class="fa fa-user-plus"></i> Ajouter un admin</a><br><br>
-	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Utilisateur</th>
-					<th>Profil</th>
-					<th>Administrer</th>
-				</tr>
-			</thead>
-			<tbody>
-				{% for user in admins %}
-				<tr>
-					<td><a href="{% url 'users:profile' user.pk %}">{{ user }}</a>{ {% if user.is_superuser %}(superuser){% endif %}</td>
-					<td><a class="button small" href="{% url 'users:profile' user.pk %}"><i class="fa fa-user"></i> Profil</a></td>
-					<td>{% if not user.is_superuser %}<form method="post" action="{% url 'users:removeAdmin' user.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer le retrait ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-minus-square"></i> Retirer des admins</button></form>{% endif %}</td>
-				</tr>
-				{% endfor %}
-			</tbody>
-		</table>
-	</div>
+	<ul class="action-list">
+		{% for user in admins %}
+		<li>
+			<div class="row-flex" style="flex-wrap:nowrap">
+				<a href="{% url 'users:profile' user.pk %}" style="flex:1; min-width:0"><span class="action-list__text">{{ user }}{% if user.is_superuser %} <span class="badge badge-info">Superuser</span>{% endif %}</span></a>
+				{% if not user.is_superuser %}<form method="post" action="{% url 'users:removeAdmin' user.pk %}" class="post-link" onsubmit="return confirm(&quot;Retirer {{ user.username }} des admins ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger">Retirer</button></form>{% endif %}
+			</div>
+		</li>
+		{% empty %}
+		<li class="empty">Aucun admin.</li>
+		{% endfor %}
+	</ul>
 </section>
 {% endblock %}

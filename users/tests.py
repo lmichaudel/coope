@@ -43,13 +43,16 @@ class UsersTests(CoopeTestCase):
         self.c.post(reverse("users:addWhiteListHistory", args=[self.client_user.pk]), {"duration": 10, "reason": "test"})
         self.assertTrue(self.profile().is_adherent)
 
-    def test_cotisation_add_and_delete_keep_direct_debit(self):
+    def test_cotisation_paid_in_cash_does_not_touch_the_account(self):
         give_perms(self.barman, "users.add_cotisationhistory", "users.delete_cotisationhistory")
+        before = self.profile()
         self.c.post(reverse("users:addCotisationHistory", args=[self.client_user.pk]), {"cotisation": self.cotisation.pk, "paymentMethod": self.cash.pk})
-        self.assertEqual(self.profile().direct_debit, Decimal("5"))
         ch = CotisationHistory.objects.get()
+        self.assertEqual((self.profile().debit, self.profile().balance), (before.debit, before.balance))
         self.c.post(reverse("users:deleteCotisationHistory", args=[ch.pk]))
-        self.assertEqual(self.profile().direct_debit, Decimal("0"))
+        self.assertFalse(CotisationHistory.objects.exists())
+        self.assertEqual((self.profile().debit, self.profile().balance), (before.debit, before.balance))
+        self.assertFalse(hasattr(self.profile(), "direct_debit"))
 
     def test_login_redirects_to_next(self):
         response = Client().post(reverse("users:login") + "?next=/gestion/manage", {"username": "barman", "password": "barman"})

@@ -29,6 +29,7 @@ import os
 
 
 from django_tex.views import render_to_pdf
+from coopeV3.charts import pie_chart
 from coopeV3.acl import admin_required, superuser_required, self_or_has_perm, active_required, AutocompleteAccessMixin
 from .models import CotisationHistory, WhiteListHistory, School, BanishmentHistory
 from .forms import CreateUserForm, LoginForm, CreateGroupForm, EditGroupForm, SelectUserForm, GroupsEditForm, EditPasswordForm, addCotisationHistoryForm, addCotisationHistoryForm, addWhiteListHistoryForm, SelectNonAdminUserForm, SelectNonSuperUserForm, SchoolForm, ExportForm, addBanishmentHistoryForm
@@ -44,13 +45,13 @@ def loginView(request):
         user = authenticate(username=form.cleaned_data['username'], password=form.cleaned_data['password'])
         if user is not None:
             login(request, user)
-            messages.success(request, "Vous êtes à présent connecté sous le compte " + str(user))
+            messages.success(request, "Bienvenue, vous êtes connecté en tant que " + str(user) + ".")
             next_url = request.POST.get('next') or request.GET.get('next')
             if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
                 return redirect(next_url)
             return redirect(reverse('home'))
         else:
-            messages.error(request, "Nom d'utilisateur et/ou mot de passe invalide")
+            messages.error(request, "Nom d'utilisateur ou mot de passe incorrect.")
     return render(request, "users/login.html", {"form_entete": "Connexion", "form": form, "form_title": "Connexion", "form_button": "Se connecter", "form_button_icon": "sign-in-alt"})
 
 @active_required
@@ -60,7 +61,7 @@ def logoutView(request):
     Logout the logged user (:class:`django.contrib.auth.models.User`).
     """
     logout(request)
-    messages.success(request, "Vous êtes à présent déconnecté")
+    messages.success(request, "Vous êtes déconnecté. À bientôt !")
     return redirect(reverse('home'))
 
 @active_required
@@ -138,25 +139,12 @@ def profile(request, pk):
     cotisations = CotisationHistory.objects.filter(user=user).order_by('-paymentDate')
     whitelists = WhiteListHistory.objects.filter(user=user)
     reloads = Reload.objects.filter(customer=user).order_by('-date')[:5]
-    consumptionsChart = Consumption.objects.filter(customer=user)
     banishments = BanishmentHistory.objects.filter(user=user)
-    products_pre = []
-    quantities_pre = []
-    for ch in consumptionsChart:
-        if ch.product in products_pre:
-            i = products_pre.index(ch.product)
-            quantities_pre[i] += int(ch.quantity/ch.product.showingMultiplier)
-        else:
-            products_pre.append(ch.product)
-            quantities_pre.append(int(ch.quantity/ch.product.showingMultiplier))
-    tot = len(products_pre)
-    totQ = sum(quantities_pre)
-    products = []
-    quantities = []
-    for k in range(tot):
-        if totQ > 0 and quantities_pre[k]/totQ >= 0.01:
-            products.append(products_pre[k])
-            quantities.append(quantities_pre[k])
+    quantities = {}
+    for consumption in Consumption.objects.filter(customer=user).select_related("product"):
+        product = consumption.product
+        quantities[product] = quantities.get(product, 0) + int(consumption.quantity / product.showingMultiplier)
+    consumptions_pie = pie_chart((product.pk, product.name, quantity) for product, quantity in quantities.items())
     lastConsumptions = ConsumptionHistory.objects.filter(customer=user).order_by('-date')[:10]
     lastMenus = MenuHistory.objects.filter(customer=user).order_by('-date')[:10]
     return render(request, "users/profile.html", 
@@ -166,8 +154,7 @@ def profile(request, pk):
                     "cotisations":cotisations,
                     "whitelists": whitelists,
                     "reloads": reloads,
-                    "products": products,
-                    "quantities": quantities,
+                    "consumptions_pie": consumptions_pie,
                     "lastConsumptions": lastConsumptions,
                     "lastMenus": lastMenus,
                     "banishments": banishments,
@@ -207,9 +194,9 @@ def createUser(request):
         if gp.rules:
             email.attach("ri.pdf", gp.rules.read(), "application/pdf")
         email.send()
-        messages.success(request, "L'utilisateur a bien été créé")
+        messages.success(request, "Le compte a bien été créé.")
         return redirect(reverse('users:profile', kwargs={'pk':user.pk}))
-    return render(request, "form.html", {"form_entete": "Gestion des utilisateurs", "form":form, "form_title":"Création d'un nouvel utilisateur", "form_button":"Créer mon compte", "form_button_icon": "user-plus", 'extra_html': '<strong>En cliquant sur le bouton "Créer mon compte", vous :<ul><li>attestez sur l\'honneur que les informations fournies à l\'association Coopé Technopôle Metz sont correctes et que vous n\'avez jamais été enregistré dans l\'association sous un autre nom / pseudonyme</li><li>joignez l\'association de votre plein gré</li><li>vous engagez à respecter les statuts et le réglement intérieur de l\'association (envoyés par mail)</li><li>reconnaissez le but de l\'assocation Coopé Technopôle Metz et vous attestez avoir pris conaissances des droits et des devoirs des membres de l\'association</li><li>consentez à ce que les données fournies à l\'association, ainsi que vos autres données de compte (débit, crédit, solde et historique des transactions) soient stockées dans le logiciel de gestion et accessibles par tous les membres actifs de l\'association, en particulier par le comité de direction</li></ul></strong>'})
+    return render(request, "form.html", {"form_entete": "Gestion des utilisateurs", "form":form, "form_title": "Nouveau compte", "form_button": "Créer le compte", "form_button_icon": "user-plus", 'extra_html': '<strong>En créant ce compte, la personne :<ul><li>atteste sur l\'honneur que les informations fournies à l\'association Coopé Technopôle Metz sont exactes et qu\'elle n\'y a jamais été inscrite sous un autre nom ou pseudonyme ;</li><li>adhère à l\'association de son plein gré ;</li><li>s\'engage à respecter les statuts et le règlement intérieur de l\'association (envoyés par e-mail) ;</li><li>reconnaît le but de l\'association Coopé Technopôle Metz et atteste avoir pris connaissance des droits et devoirs de ses membres ;</li><li>accepte que les données fournies à l\'association, ainsi que ses données de compte (débit, crédit, solde et historique des transactions), soient conservées dans le logiciel de gestion et accessibles aux membres actifs de l\'association, en particulier au comité de direction.</li></ul></strong>'})
 
 @active_required
 @login_required
@@ -221,7 +208,7 @@ def searchUser(request):
     form = SelectUserForm(request.POST or None)
     if(form.is_valid()):
         return redirect(reverse('users:profile', kwargs={"pk":form.cleaned_data['user'].pk}))
-    return render(request, "form.html", {"form_entete": "Gestion des utilisateurs", "form": form, "form_title": "Rechercher un utilisateur", "form_button": "Afficher le profil", "form_button_icon": "search"})
+    return render(request, "form.html", {"form_entete": "Gestion des utilisateurs", "form": form, "form_title": "Rechercher un client", "form_button": "Afficher le profil", "form_button_icon": "search"})
 
 @active_required
 @login_required
@@ -244,10 +231,10 @@ def editGroups(request, pk):
     form = GroupsEditForm(request.POST or None, instance=user)
     if(form.is_valid()):
         form.save()
-        messages.success(request, "Les groupes de l'utilisateur " + user.username + " ont bien été enregistrés.")
+        messages.success(request, "Les groupes de " + user.username + " ont bien été enregistrés.")
         return redirect(reverse('users:profile', kwargs={'pk':pk}))
     extra_css = "#id_groups{height:200px;}"
-    return render(request, "form.html", {"form_entete": "Gestion de l'utilisateur " + user.username, "form": form, "form_title": "Modification des groupes", "form_button": "Enregistrer", "form_button_icon": "pencil-alt", "extra_css": extra_css})
+    return render(request, "form.html", {"form_entete": "Gestion de l'utilisateur " + user.username, "form": form, "form_title": "Groupes de " + user.username, "form_button": "Enregistrer", "form_button_icon": "pencil-alt", "extra_css": extra_css})
 
 @active_required
 @login_required
@@ -257,7 +244,7 @@ def editPassword(request, pk):
     """
     user = get_object_or_404(User, pk=pk)
     if user != request.user:
-        messages.error(request, "Vous ne pouvez modifier le mot de passe d'un autre utilisateur")
+        messages.error(request, "Vous ne pouvez pas modifier le mot de passe d'un autre utilisateur.")
         return redirect(reverse('home'))
     else:
         form = EditPasswordForm(request.POST or None)
@@ -265,11 +252,11 @@ def editPassword(request, pk):
             if authenticate(username=user.username, password = form.cleaned_data['password']) is not None:
                 user.set_password(form.cleaned_data['password2'])
                 user.save()
-                messages.success(request, "Votre mot de passe a bien été mis à jour")
+                messages.success(request, "Votre mot de passe a bien été modifié.")
                 return redirect(reverse('users:profile', kwargs={'pk':pk}))
             else:
-                messages.error(request, "Le mot de passe actuel est incorrect")
-        return render(request, "form.html", {"form_entete": "Modification de mon compte", "form": form, "form_title": "Modification de mon mot de passe", "form_button": "Modifier mon mot de passe", "form_button_icon": "pencil-alt"})
+                messages.error(request, "Le mot de passe actuel est incorrect.")
+        return render(request, "form.html", {"form_entete": "Modification de mon compte", "form": form, "form_title": "Changer mon mot de passe", "form_button": "Enregistrer le mot de passe", "form_button_icon": "pencil-alt"})
 
 @active_required
 @login_required
@@ -283,9 +270,9 @@ def editUser(request, pk):
     if(form.is_valid()):
         user.profile.school = form.cleaned_data['school']
         user.save()
-        messages.success(request, "Les modifications ont bien été enregistrées")
+        messages.success(request, "Les modifications ont bien été enregistrées.")
         return redirect(reverse('users:profile', kwargs={'pk': pk}))
-    return render(request, "form.html", {"form_entete":"Modification du compte " + user.username, "form": form, "form_title": "Modification des informations", "form_button": "Modifier", "form_button_icon": "pencil-alt"})
+    return render(request, "form.html", {"form_entete":"Modification du compte " + user.username, "form": form, "form_title": "Modifier les informations", "form_button": "Enregistrer", "form_button_icon": "pencil-alt"})
 
 @active_required
 @login_required
@@ -354,7 +341,7 @@ def switch_activate_user(request, pk):
     user = get_object_or_404(User, pk=pk)
     user.is_active = 1 - user.is_active
     user.save()
-    messages.success(request, "Le statut de l'utilisateur a bien été changé")
+    messages.success(request, "Le statut du compte a été mis à jour.")
     return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
 
 @active_required
@@ -402,9 +389,9 @@ def createGroup(request):
     form = CreateGroupForm(request.POST or None)
     if(form.is_valid()):
         group = form.save()
-        messages.success(request, "Le groupe " + form.cleaned_data['name'] + " a bien été crée.")
+        messages.success(request, "Le groupe " + form.cleaned_data['name'] + " a bien été créé.")
         return redirect(reverse('users:groupProfile', kwargs={'pk': group.pk}))
-    return render(request, "form.html", {"form_entete": "Gestion des utilisateurs", "form":form, "form_title": "Création d'un groupe de droit", "form_button": "Créer le groupe de droit", "form_button_icon": "plus-square"})
+    return render(request, "form.html", {"form_entete": "Gestion des utilisateurs", "form":form, "form_title": "Nouveau groupe de droits", "form_button": "Créer le groupe", "form_button_icon": "plus-square"})
 
 @active_required
 @login_required
@@ -423,7 +410,7 @@ def editGroup(request, pk):
         form.save()
         messages.success(request, "Le groupe " + group.name + " a bien été modifié.")
         return redirect(reverse('users:groupProfile', kwargs={'pk': group.pk}))
-    return render(request, "form.html", {"form_entete": "Gestion des utilisateurs", "form": form, "form_title": "Modification du groupe de droit " + group.name, "form_button": "Modifier le groupe de droit", "form_button_icon": "pencil-alt", "extra_css":extra_css})
+    return render(request, "form.html", {"form_entete": "Gestion des utilisateurs", "form": form, "form_title": "Modifier le groupe " + group.name, "form_button": "Enregistrer", "form_button_icon": "pencil-alt", "extra_css":extra_css})
 
 @require_POST
 @active_required
@@ -440,10 +427,10 @@ def deleteGroup(request, pk):
     if group.user_set.count() == 0:
         name = group.name
         group.delete()
-        messages.success(request, "Le groupe " + name + " a bien été supprimé")
+        messages.success(request, "Le groupe " + name + " a bien été supprimé.")
         return redirect(reverse('users:index') + '#second')
     else:
-        messages.error(request, "Impossible de supprimer le groupe " + group.name + " : il y a encore des utilisateurs")
+        messages.error(request, "Impossible de supprimer le groupe " + group.name + " : il contient encore des utilisateurs.")
         return redirect(reverse('users:groupProfile', kwargs={'pk': group.pk}))
 
 @require_POST
@@ -504,9 +491,9 @@ def addAdmin(request):
         user = form.cleaned_data['user']
         user.is_staff = True
         user.save()
-        messages.success(request, "L'utilisateur " + user.username + " a bien été rajouté aux admins")
+        messages.success(request, "L'utilisateur " + user.username + " a bien été ajouté aux admins.")
         return redirect(reverse('users:adminsIndex'))
-    return render(request, "form.html", {"form": form, "form_title": "Ajout d'un admin", "form_button": "Ajouter l'utilisateur aux admins", "form_button_icon": "user-plus"})
+    return render(request, "form.html", {"form": form, "form_title": "Ajouter un admin", "form_button": "Ajouter aux admins", "form_button_icon": "user-plus"})
 
 @require_POST
 @active_required
@@ -559,9 +546,9 @@ def addSuperuser(request):
         user.is_staff = True
         user.is_superuser = True
         user.save()
-        messages.success(request, "L'utilisateur " + user.username + " a bien été rajouté aux superusers")
+        messages.success(request, "L'utilisateur " + user.username + " a bien été ajouté aux superusers.")
         return redirect(reverse('users:superusersIndex'))
-    return render(request, "form.html", {"form_entete": "Gestion des superusers", "form": form, "form_title": "Ajout d'un superuser", "form_button":"Ajouter l'utilisateur aux superusers", "form_button_icon": "user-plus"})
+    return render(request, "form.html", {"form_entete": "Gestion des superusers", "form": form, "form_title": "Ajouter un superuser", "form_button": "Ajouter aux superusers", "form_button_icon": "user-plus"})
 
 @require_POST
 @active_required
@@ -605,8 +592,6 @@ def addCotisationHistory(request, pk):
             else:
                 messages.error(request, "Solde insuffisant")
                 return redirect(reverse('users:profile',kwargs={'pk':user.pk}))
-        else:
-            user.profile.direct_debit += cotisation.cotisation.amount
         cotisation.user = user
         cotisation.coopeman = request.user
         cotisation.amount = cotisation.cotisation.amount
@@ -619,9 +604,9 @@ def addCotisationHistory(request, pk):
         user.profile.cotisationEnd = cotisation.endDate
         user.save()
         cotisation.save()
-        messages.success(request, "La cotisation a bien été ajoutée")
+        messages.success(request, "La cotisation a bien été ajoutée.")
         return redirect(reverse('users:profile',kwargs={'pk':user.pk}))
-    return render(request, "form.html",{"form": form, "form_title": "Ajout d'une cotisation pour l'utilisateur " + str(user), "form_button": "Ajouter", "form_button_icon": "plus-square"})
+    return render(request, "form.html",{"form": form, "form_title": "Nouvelle cotisation pour " + str(user), "form_button": "Ajouter la cotisation", "form_button_icon": "plus-square"})
 
 @require_POST
 @active_required
@@ -640,11 +625,9 @@ def deleteCotisationHistory(request, pk):
         user.profile.cotisationEnd = user.profile.cotisationEnd - timedelta(days=cotisationHistory.duration)
     if(cotisationHistory.paymentMethod.affect_balance):
         user.profile.debit -= cotisationHistory.amount
-    else:
-        user.profile.direct_debit -= cotisationHistory.amount
     user.save()
     cotisationHistory.delete()
-    messages.success(request, "La cotisation a bien été supprimée")
+    messages.success(request, "La cotisation a bien été supprimée.")
     return HttpResponseRedirect(request.META.get('HTTP_REFERER') or reverse('users:profile', kwargs={'pk': user.pk}))
 
 ########## Whitelist ##########
@@ -669,9 +652,9 @@ def addWhiteListHistory(request, pk):
         user.profile.cotisationEnd = whiteList.endDate
         user.save()
         whiteList.save()
-        messages.success(request, "L'accès gracieux a bien été ajouté")
+        messages.success(request, "L'accès gracieux a bien été ajouté.")
         return redirect(reverse('users:profile', kwargs={'pk':user.pk}))
-    return render(request, "form.html", {"form": form, "form_title": "Ajout d'un accès gracieux pour " + user.username, "form_button": "Ajouter", "form_button_icon": "plus-square"})
+    return render(request, "form.html", {"form": form, "form_title": "Accès gracieux pour " + user.username, "form_button": "Ajouter l'accès", "form_button_icon": "plus-square"})
 
 ########## Banishment ##########
 
@@ -689,9 +672,9 @@ def addBanishmentHistory(request, pk):
         ban.user = user
         ban.coopeman = request.user
         ban.save()
-        messages.success(request, "Le banissement a bien été ajouté")
+        messages.success(request, "Le bannissement a bien été ajouté.")
         return redirect(reverse('users:profile', kwargs={'pk':user.pk}))
-    return render(request, "form.html", {"form": form, "form_title": "Ajout d'un banissement pour " + user.username, "form_button": "Ajouter", "form_button_icon": "plus-square", "extra_html": "La date doit être au format JJ/MM/AAAA HH:ii"})
+    return render(request, "form.html", {"form": form, "form_title": "Bannir " + user.username, "form_button": "Bannir", "form_button_icon": "ban", "extra_html": "La date de fin doit être au format JJ/MM/AAAA HH:MM."})
 
 ########## Schools ##########
 
@@ -715,9 +698,9 @@ def createSchool(request):
     form = SchoolForm(request.POST or None)
     if form.is_valid():
         form.save()
-        messages.success(request, "L'école a bien été créée")
+        messages.success(request, "L'école a bien été créée.")
         return redirect(reverse('users:schoolsIndex'))
-    return render(request, "form.html", {"form": form, "form_title": "Création d'une école", "form_button": "Créer", "form_button_icon": "plus-square"})
+    return render(request, "form.html", {"form": form, "form_title": "Nouvelle école", "form_button": "Créer l'école", "form_button_icon": "plus-square"})
 
 @active_required
 @login_required
@@ -733,9 +716,9 @@ def editSchool(request, pk):
     form = SchoolForm(request.POST or None, instance=school)
     if(form.is_valid()):
         form.save()
-        messages.success(request, "L'école a bien été modifiée")
+        messages.success(request, "L'école a bien été modifiée.")
         return redirect(reverse('users:schoolsIndex'))
-    return render(request, "form.html", {"form": form, "form_title": "Modification de l'école " + str(school), "form_button": "Modifier", "form_button_icon": "pencil-alt"})
+    return render(request, "form.html", {"form": form, "form_title": "Modifier l'école " + str(school), "form_button": "Enregistrer", "form_button_icon": "pencil-alt"})
 
 @require_POST
 @active_required
@@ -754,7 +737,7 @@ def deleteSchool(request, pk):
         school.delete()
         messages.success(request, message)
     except ProtectedError:
-        messages.error(request, "Impossible de supprimer l'école " + str(school) + " : elle est utilisée par des utilisateurs")
+        messages.error(request, "Impossible de supprimer l'école " + str(school) + " : des utilisateurs y sont rattachés.")
     return redirect(reverse('users:schoolsIndex'))
 
 ########## Autocomplete searchs ##########

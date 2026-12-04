@@ -1,40 +1,34 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block entete %}Gestion des produits{% endblock %}
-{% block navbar%}
+{% block entete %}Stocks{% endblock %}
+{% block navbar %}
 <ul>
-	{% for category in categories %}
-	<li><a href="#{{category}}">Stocks {{category}}</a></li>
-	{% endfor %}
+	{% for category in categories %}<li><a href="#stock-{{ category.pk }}">{{ category }}</a></li>{% endfor %}
 </ul>
 {% endblock %}
 {% block content %}
+<p class="muted" style="margin:0 .25rem 1rem">Modifiez la quantité puis touchez <i class="fa fa-check"></i> pour enregistrer.</p>
 {% for category in categories %}
-<section id="{{category}}" class="main">
-	<header class="major">
-		<h2>Stocks {{category}}</h2>
-	</header>
-	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Nom</th>
-					<th>Stock</th>
-					<th>Mettre à jour</th>
-				</tr>
-			</thead>
-			<tbody>
-				{% for product in category.active_stock_products %}
-				<tr id="tr-{{product.pk}}">
-					<td><a href="{% url 'gestion:productProfile' product.pk %}">{{ product.name }}</a></td>
-					<td id="stock-{{product.pk}}">{{ product.stock }}</td>
-					<td><button class="update-stock" data-pk="{{product.pk}}" data-stock="{{product.stock}}" ><i class="fa fa-marker"></i></button></td>
-				</tr>
-				{% endfor %}
-			</tbody>
-		</table>
-	</div>
+<section class="card" id="stock-{{ category.pk }}">
+	<header class="card-head"><div class="card-head__text"><h2>{{ category }}</h2></div></header>
+	<ul class="cart__lines">
+		{% for product in category.active_stock_products %}
+		<li class="cart__line">
+			<div class="cart__line-name"><a href="{% url 'gestion:productProfile' product.pk %}">{{ product.name }}</a></div>
+			<form class="stock-form row-flex" data-pk="{{ product.pk }}" style="flex-wrap:nowrap">
+				<div class="stepper">
+					<button type="button" data-step="-1" aria-label="Moins">−</button>
+					<input type="number" min="0" inputmode="numeric" value="{{ product.stock }}" data-initial="{{ product.stock }}" aria-label="Stock de {{ product.name }}" style="width:60px">
+					<button type="button" data-step="1" aria-label="Plus">+</button>
+				</div>
+				<button type="submit" class="btn btn-sm btn-icon" title="Enregistrer" aria-label="Enregistrer le stock de {{ product.name }}"><i class="fa fa-check"></i></button>
+			</form>
+		</li>
+		{% empty %}
+		<li class="empty">Aucun produit suivi en stock.</li>
+		{% endfor %}
+	</ul>
 </section>
 {% endfor %}
-<script src="{% static 'stocks.js' %}"></script>
+<script src="{% static 'stocks.js' %}?v=3.8.0"></script>
 {% endblock %}

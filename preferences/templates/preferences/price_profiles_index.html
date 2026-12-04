@@ -1,42 +1,27 @@
 {% extends "base.html" %}
-{% block entete %}Gestion des profils de prix{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">Liste des profils de prix</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Profils de prix{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Liste des profils de prix</h2>
+<section class="card">
+	<header class="card-head">
+		<div class="card-head__text"><h2>Profils de prix</h2><p>Paramètres utilisés par le calcul de prix de vente.</p></div>
+		{% if perms.preferences.add_priceprofile %}<a class="btn btn-sm btn-primary" href="{% url 'preferences:addPriceProfile' %}"><i class="fa fa-plus"></i> Créer</a>{% endif %}
 	</header>
-	{% if perms.preferences.add_priceprofile %}
-	<a class="button" href="{% url 'preferences:addPriceProfile' %}"><i class="fa fa-plus-square"></i> Créer un profil de prix</a><br><br>
-	{% endif %}
 	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Nom</th>
-					<th>a (marge constante)</th>
-					<th>b (marge variable)</th>
-					<th>c (paramètre de forme)</th>
-					<th>alpha (étendue)</th>
-					<th>Pression ?</th>
-					<th>Administration</th>
-				</tr>
-			</thead>
+		<table class="responsive">
+			<thead><tr><th>Nom</th><th class="num">a (marge fixe)</th><th class="num">b (marge variable)</th><th class="num">c (forme)</th><th class="num">α (étendue)</th><th>Pressions</th><th></th></tr></thead>
 			<tbody>
 				{% for pp in price_profiles %}
 				<tr>
-					<td>{{ pp.name }} </td>
-					<td>{{ pp.a }}</td>
-					<td>{{ pp.b }}</td>
-					<td>{{ pp.c }}</td>
-					<td>{{ pp.alpha }}</td>
-					<td><i class="fa fa-{{ pp.use_for_draft | yesno:'check,times'}}"></i></td>
-					<td>{% if perms.preferences.change_priceprofile %}<a class="button small" href="{% url 'preferences:editPriceProfile' pp.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a> {% endif %}{% if perms.preferences.delete_priceprofile %}<form method="post" action="{% url 'preferences:deletePriceProfile' pp.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
+					<td class="cell-title">{{ pp.name }}</td>
+					<td class="num" data-label="a (marge fixe)">{{ pp.a }}</td>
+					<td class="num" data-label="b (marge variable)">{{ pp.b }}</td>
+					<td class="num" data-label="c (forme)">{{ pp.c }}</td>
+					<td class="num" data-label="α (étendue)">{{ pp.alpha }}</td>
+					<td data-label="Pressions"><i class="fa fa-{{ pp.use_for_draft|yesno:'check yes,times no' }}"></i></td>
+					<td class="actions">{% if perms.preferences.change_priceprofile %}<a class="btn btn-sm" href="{% url 'preferences:editPriceProfile' pp.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a> {% endif %}{% if perms.preferences.delete_priceprofile %}<form method="post" action="{% url 'preferences:deletePriceProfile' pp.pk %}" class="post-link" onsubmit="return confirm(&quot;Supprimer ce profil de prix ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
 				</tr>
+				{% empty %}
+				<tr><td colspan="7" class="empty">Aucun profil de prix.</td></tr>
 				{% endfor %}
 			</tbody>
 		</table>

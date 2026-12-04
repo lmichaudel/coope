@@ -40,15 +40,14 @@ class GeneralPreferencesForm(forms.ModelForm):
     """
     class Meta:
         model = GeneralPreferences
-        fields = "__all__"
+        exclude = ("home_text", "floating_buttons")
         widgets = {
             'global_message': forms.Textarea(attrs={'placeholder': 'Message global à afficher sur le site'}),
             'active_message': forms.Textarea(attrs={'placeholder': 'Ce message s\'affichera si le site n\'est pas actif'}),
             'president': forms.TextInput(attrs={'placeholder': 'Président'}),
             'secretary': forms.TextInput(attrs={'placeholder': 'Secrétaire'}),
             'treasurer': forms.TextInput(attrs={'placeholder': 'Trésorier'}),
-            'phoenixTM_responsible': forms.TextInput(attrs={'placeholder': 'Responsable Phœnix Technopôle Metz'}),
-            'home_text': forms.Textarea(attrs={'placeholder': 'Ce message sera affiché sur la page d\'accueil'})
+            'phoenixTM_responsible': forms.TextInput(attrs={'placeholder': 'Responsable Phœnix Technopôle Metz'})
         }
 
 

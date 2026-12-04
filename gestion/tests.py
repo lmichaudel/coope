@@ -1,6 +1,6 @@
 import json
 import shutil
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import Permission, User
@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from gestion.models import (
-    Category, Consumption, ConsumptionHistory, Keg, KegHistory, Menu, MenuHistory, Product,
+    Category, Consumption, ConsumptionHistory, Keg, KegHistory, Menu, MenuHistory, Product, Reload,
 )
 from preferences.models import Cotisation, GeneralPreferences, PaymentMethod, PriceProfile
 
@@ -59,7 +59,6 @@ class CoopeTestCase(TestCase):
             "menus": json.dumps([{"pk": m.pk, "quantity": q} for m, q in menus]),
             "cotisations": json.dumps([{"pk": c.pk, "quantity": q} for c, q in cotisations]),
             "reloads": json.dumps(list(reloads)),
-            "listPintes": "[]",
             "amount": "0",
         }
         return (client or self.c).post(reverse("gestion:order"), data).content.decode()
@@ -117,6 +116,18 @@ class OrderTests(CoopeTestCase):
     def test_reload_only(self):
         self.assertEqual(self.order(pm=self.cash, reloads=[{"value": 10, "quantity": 1, "payment_method": self.cash.pk}]), "La commande a bien été effectuée")
         self.assertEqual(self.profile().balance, Decimal("60"))
+
+    def test_direct_purchase_with_reload_in_the_same_order(self):
+        # balance 50 €: 30 Duvel (75 €) go through on the account if 25 € are reloaded in cash at the same time
+        self.bottle.stock = 100
+        self.bottle.save()
+        self.assertEqual(self.order(order=[(self.bottle, 30)]), "Impossible d'effectuer la transaction : Solde insuffisant")
+        reload = [{"value": 25, "quantity": 1, "payment_method": self.cash.pk}]
+        self.assertEqual(self.order(order=[(self.bottle, 30)], reloads=reload), "La commande a bien été effectuée")
+        profile = self.profile()
+        self.assertEqual(profile.balance, Decimal("0"))
+        self.assertEqual(profile.debit, Decimal("75"))
+        self.assertEqual(Reload.objects.get().PaymentMethod, self.cash)
 
     def test_inactive_payment_method(self):
         self.cash.is_active = False
@@ -186,13 +197,21 @@ class KegAndProductTests(CoopeTestCase):
         keg = Keg.objects.get(name="Fût Chouffe")
         self.assertEqual(keg.galopin.draft_category, Product.DRAFT_GALOPIN)
 
-    def test_get_product_counts_pints(self):
+    def test_get_product(self):
         data = self.c.get(reverse("gestion:getProduct", args=[self.pinte.pk])).json()
-        self.assertEqual(data["nb_pintes"], 1)
-        self.assertEqual(data["amount"], 3.2)
+        self.assertEqual((data["name"], data["amount"]), (self.pinte.name, 3.2))
+        self.assertNotIn("nb_pintes", data)
 
     def test_home_redirects_barman_to_manage(self):
         self.assertEqual(self.c.get(reverse("home")).url, reverse("gestion:manage"))
+
+    def test_home_redirects_member_to_profile(self):
+        c = Client()
+        c.force_login(self.client_user)
+        self.assertEqual(c.get(reverse("home")).url, reverse("users:profile", args=[self.client_user.pk]))
+
+    def test_home_redirects_anonymous_to_login(self):
+        self.assertEqual(Client().get(reverse("home")).url, reverse("users:login"))
 
     def test_autocomplete_requires_login(self):
         self.assertEqual(Client().get(reverse("users:active-users-autocomplete")).status_code, 403)
@@ -214,7 +233,32 @@ class ManagePageTests(CoopeTestCase):
 
     def test_active_menus_are_displayed(self):
         response = self.c.get(reverse("gestion:manage"))
-        self.assertContains(response, 'class="menu')
+        self.assertContains(response, 'data-kind="menu" data-pk="%d"' % self.menu.pk)
+
+    def test_single_confirm_button_charged_to_the_account(self):
+        response = self.c.get(reverse("gestion:manage"))
+        self.assertContains(response, 'id="confirm"')
+        self.assertContains(response, "accountMethod: %d," % self.account.pk)
+        self.assertNotContains(response, "pay_button")
+        reload_methods = list(response.context["reload_methods"])
+        self.assertIn(self.cash, reload_methods)
+        self.assertNotIn(self.account, reload_methods)
+
+
+class PieChartTests(TestCase):
+
+    def test_merges_small_slices_and_keeps_colors_by_key(self):
+        from coopeV3.charts import PIE_COLORS, PIE_OTHERS_COLOR, pie_chart
+        items = [(pk, "P%d" % pk, 100 - pk) for pk in range(1, 11)] + [(42, "Zéro", 0)]
+        pie = pie_chart(items)
+        self.assertEqual(pie["total"], sum(100 - pk for pk in range(1, 11)))
+        self.assertEqual(len(pie["slices"]), len(PIE_COLORS) + 1)
+        self.assertEqual(pie["slices"][-1]["label"], "Autres (3 produits)")
+        self.assertEqual(pie["slices"][-1]["color"], PIE_OTHERS_COLOR)
+        self.assertEqual(pie["slices"][0]["color"], PIE_COLORS[1 % len(PIE_COLORS)])
+        # a product keeps its color when the others are filtered out
+        self.assertEqual(pie_chart([(1, "P1", 5)])["slices"][0]["color"], pie["slices"][0]["color"])
+        self.assertIsNone(pie_chart([(1, "P1", 0)]))
 
 
 class PostOnlyTests(CoopeTestCase):
@@ -224,7 +268,7 @@ class PostOnlyTests(CoopeTestCase):
     URLS = [
         ("gestion:cancelReload", 1), ("gestion:cancelConsumption", 1), ("gestion:cancelMenu", 1),
         ("gestion:switchActivate", 1), ("gestion:switchActivateMenu", 1), ("gestion:openDirectKeg", 1),
-        ("gestion:closeDirectKeg", 1), ("gestion:release", 1), ("gestion:updateStock", 1),
+        ("gestion:closeDirectKeg", 1), ("gestion:updateStock", 1),
         ("users:deleteGroup", 1), ("users:removeRight", 1, 1), ("users:removeUser", 1, 1),
         ("users:removeAdmin", 1), ("users:removeSuperuser", 1), ("users:deleteCotisationHistory", 1),
         ("users:switchActivateUser", 1), ("users:deleteSchool", 1),
@@ -258,4 +302,107 @@ class PostOnlyTests(CoopeTestCase):
     def test_profile_renders_post_forms(self):
         self.order(order=[(self.bottle, 1)])
         response = self.c.get(reverse("users:profile", args=[self.client_user.pk]))
+        self.assertEqual(response.context["consumptions_pie"]["slices"][0]["label"], self.bottle.name)
         self.assertContains(response, 'method="post" action="%s"' % reverse("gestion:cancelConsumption", args=[ConsumptionHistory.objects.get().pk]))
+
+    def test_deactivating_an_account_asks_for_confirmation(self):
+        give_perms(self.barman, "auth.change_user")
+        response = self.c.get(reverse("users:profile", args=[self.client_user.pk]))
+        self.assertContains(response, "return confirm('Désactiver le compte de client ?")
+        self.assertContains(response, 'class="profile-balance"')
+
+
+class SalesStatsTests(CoopeTestCase):
+
+    def setUp(self):
+        super().setUp()
+        give_perms(self.barman, "gestion.view_consumptionhistory")
+        self.url = reverse("gestion:salesStats")
+
+    def sell_at(self, product, quantity, when, pm=None):
+        ch = ConsumptionHistory.objects.create(customer=self.client_user, quantity=quantity, paymentMethod=pm or self.account,
+                                               product=product, amount=product.amount * quantity, coopeman=self.barman)
+        ConsumptionHistory.objects.filter(pk=ch.pk).update(date=when)
+
+    def local(self, *args):
+        return timezone.make_aware(datetime(*args))
+
+    def test_requires_permission(self):
+        other = User.objects.create_user("other", password="other")
+        c = Client()
+        c.force_login(other)
+        self.assertEqual(c.get(self.url).status_code, 302)
+
+    def test_today_by_default_counts_products_and_menus(self):
+        self.order(order=[(self.soft, 3)])
+        self.order(order=[(self.bottle, 1)], menus=[(self.menu, 2)])
+        response = self.c.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        stats = response.context["stats"]
+        self.assertEqual(stats["granularity"], "hour")
+        self.assertEqual(len(stats["buckets"]), 24)
+        rows = {r["product"].name: r for r in stats["rows"]}
+        self.assertEqual(rows["Coca"]["total"], 3)
+        self.assertEqual((rows["Duvel"]["direct"], rows["Duvel"]["in_menus"], rows["Duvel"]["total"]), (1, 2, 3))
+        self.assertEqual(rows["Pinte Kwak"]["in_menus"], 2)
+        self.assertEqual(stats["totals"]["total"], 8)
+        self.assertEqual(stats["totals"]["amount"], Decimal("5.50"))
+        self.assertEqual(sum(stats["totals"]["series"]), 8)
+        pie = response.context["pie"]
+        self.assertEqual(pie["total"], 8)
+        self.assertEqual({s["label"]: s["value"] for s in pie["slices"]}, {"Coca": 3, "Duvel": 3, "Pinte Kwak": 2})
+        self.assertEqual(sum(p["total"] for p in response.context["periods"]), 8)
+        self.assertContains(response, 'id="sales-pie"')
+
+    def test_filters_dates_days_and_local_time(self):
+        # 23:30 local on the 3rd is 22:30 UTC: it must count for the 3rd, not the 4th
+        self.sell_at(self.soft, 2, self.local(2026, 12, 3, 23, 30))
+        self.sell_at(self.soft, 5, self.local(2026, 12, 4, 0, 30))
+        self.sell_at(self.soft, 7, self.local(2026, 12, 6, 12, 0))
+        response = self.c.get(self.url, {"begin": "2026-12-03", "end": "2026-12-05", "granularity": "day"})
+        stats = response.context["stats"]
+        self.assertEqual([label for _, label in stats["buckets"]], ["jeu. 03/12", "ven. 04/12", "sam. 05/12"])
+        self.assertEqual(stats["rows"][0]["series"], [2, 5, 0])
+
+    def test_product_category_and_payment_filters(self):
+        today = timezone.localtime().replace(hour=10, minute=0)
+        self.sell_at(self.soft, 1, today, pm=self.cash)
+        self.sell_at(self.bottle, 4, today)
+        params = {"begin": today.date().isoformat(), "end": today.date().isoformat(), "granularity": "auto"}
+        stats = self.c.get(self.url, dict(params, products=[self.soft.pk])).context["stats"]
+        self.assertEqual([r["product"] for r in stats["rows"]], [self.soft])
+        stats = self.c.get(self.url, dict(params, payment_method=self.account.pk)).context["stats"]
+        self.assertEqual([r["product"] for r in stats["rows"]], [self.bottle])
+        other = Category.objects.create(name="Catégorie vide", order=2)
+        stats = self.c.get(self.url, dict(params, category=other.pk)).context["stats"]
+        self.assertEqual(stats["rows"], [])
+
+    def test_menus_excluded_when_unchecked(self):
+        self.order(menus=[(self.menu, 1)])
+        today = timezone.localdate().isoformat()
+        stats = self.c.get(self.url, {"begin": today, "end": today, "granularity": "day"}).context["stats"]
+        self.assertEqual(stats["rows"], [])
+
+    def test_week_and_month_buckets(self):
+        self.sell_at(self.soft, 1, self.local(2026, 1, 31, 12, 0))
+        self.sell_at(self.soft, 2, self.local(2026, 2, 1, 12, 0))
+        stats = self.c.get(self.url, {"begin": "2026-01-01", "end": "2026-02-28", "granularity": "month"}).context["stats"]
+        self.assertEqual(stats["rows"][0]["series"], [1, 2])
+        stats = self.c.get(self.url, {"begin": "2026-01-28", "end": "2026-02-03", "granularity": "week"}).context["stats"]
+        self.assertEqual(stats["rows"][0]["series"], [3, 0])
+
+    def test_invalid_ranges(self):
+        response = self.c.get(self.url, {"begin": "2026-12-05", "end": "2026-12-01", "granularity": "day"})
+        self.assertIsNone(response.context["stats"])
+        response = self.c.get(self.url, {"begin": "2020-01-01", "end": "2026-12-01", "granularity": "hour"})
+        self.assertIsNone(response.context["stats"])
+        self.assertIn("regroupement plus large", response.context["error"])
+
+    def test_csv_export(self):
+        self.order(order=[(self.soft, 3)])
+        today = timezone.localdate().isoformat()
+        response = self.c.get(self.url, {"begin": today, "end": today, "granularity": "day", "export": "csv"})
+        self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
+        lines = response.content.decode("utf-8-sig").strip().splitlines()
+        self.assertEqual(lines[0], "Période;Coca;Total")
+        self.assertTrue(lines[1].endswith(";3;3"))

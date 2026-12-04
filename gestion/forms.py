@@ -53,7 +53,7 @@ class CreateKegForm(forms.ModelForm):
         widgets = {'amount': forms.TextInput}
 
     category = forms.ModelChoiceField(queryset=Category.objects.all(), label="Catégorie", help_text="Catégorie dans laquelle placer les produits pinte, demi (et galopin si besoin).")
-    create_galopin = forms.BooleanField(required=False, label="Créer le produit galopin ?")
+    create_galopin = forms.BooleanField(required=False, label="Créer aussi le produit galopin")
 
     def clean(self):
         cleaned_data = super().clean()
@@ -121,14 +121,6 @@ class SelectActiveKegForm(forms.Form):
     """
     keg = forms.ModelChoiceField(queryset=Keg.objects.filter(is_active = True), required=True, label="Fût", widget=autocomplete.ModelSelect2(url='gestion:kegs-active-autocomplete'))
 
-class PinteForm(forms.Form):
-    """
-    A form to free :class:`Pints <gestion.models.Pinte>`.
-    """
-    ids = forms.CharField(widget=forms.Textarea, label="Numéros", help_text="Numéros séparés par un espace. Laissez vide pour utiliser le range.", required=False)
-    begin = forms.IntegerField(label="Début", help_text="Début du range", required=False)
-    end = forms.IntegerField(label="Fin", help_text="Fin du range", required=False)
-
 class GenerateReleveForm(forms.Form):
     """
     A form to generate a releve.
@@ -155,14 +147,14 @@ class GenerateInvoiceForm(forms.Form):
     A form to generate an invoice
     """
     invoice_date = forms.CharField(label="Date")
-    invoice_number = forms.CharField(label="Numéro", help_text="Au format 19018, sans le FE")
+    invoice_number = forms.CharField(label="Numéro", help_text="Au format 19018, sans le préfixe FE")
     invoice_place = forms.CharField(label="Lieu")
     invoice_object = forms.CharField(label="Objet")
     invoice_description = forms.CharField(label="Description", required=False)
     client_name = forms.CharField(label="Nom du client")
     client_address_fisrt_line = forms.CharField(label="Première ligne d'adresse")
     client_address_second_line = forms.CharField(label="Deuxième ligne d'adresse")
-    products = forms.CharField(widget=forms.Textarea, label="Produits", help_text="Au format nom;prix;quantité avec saut de ligne")
+    products = forms.CharField(widget=forms.Textarea, label="Produits", help_text="Un produit par ligne, au format nom;prix;quantité")
 
 class ComputePriceForm(forms.Form):
     """
@@ -170,3 +162,28 @@ class ComputePriceForm(forms.Form):
     """
     price_profile = forms.ModelChoiceField(queryset=PriceProfile.objects.all(), label="Profil de prix")
     price = forms.DecimalField(max_digits=10, decimal_places=5, label="Prix")
+class SalesStatsForm(forms.Form):
+    """
+    Filters of the sales statistics page (:func:`~gestion.views.sales_stats`). Sent with GET.
+    """
+    GRANULARITY_CHOICES = (
+        ("auto", "Automatique"),
+        ("hour", "Par heure"),
+        ("day", "Par jour"),
+        ("week", "Par semaine"),
+        ("month", "Par mois"),
+    )
+    begin = forms.DateField(label="Du", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    end = forms.DateField(label="Au (inclus)", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    granularity = forms.ChoiceField(choices=GRANULARITY_CHOICES, label="Regroupement", initial="auto")
+    products = forms.ModelMultipleChoiceField(queryset=Product.objects.all(), required=False, label="Produits", widget=autocomplete.ModelSelect2Multiple(url='gestion:products-autocomplete', attrs={'data-placeholder': "Tous les produits"}))
+    category = forms.ModelChoiceField(queryset=Category.objects.all(), required=False, label="Catégorie", empty_label="Toutes les catégories")
+    payment_method = forms.ModelChoiceField(queryset=PaymentMethod.objects.all(), required=False, label="Moyen de paiement", empty_label="Tous les moyens de paiement")
+    include_menus = forms.BooleanField(required=False, label="Compter les produits vendus dans des menus")
+
+    def clean(self):
+        cleaned_data = super().clean()
+        begin, end = cleaned_data.get("begin"), cleaned_data.get("end")
+        if begin and end and end < begin:
+            raise ValidationError("La date de fin doit être après la date de début.")
+        return cleaned_data

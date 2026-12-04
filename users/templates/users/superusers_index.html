@@ -1,35 +1,23 @@
 {% extends "base.html" %}
-{% block entete %}Gestion des superusers{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">Liste des superusers</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Superusers{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Liste des superusers</h2>
+<a class="back-link" href="{% url 'users:index' %}"><i class="fa fa-arrow-left"></i> Gestion des clients</a>
+<section class="card">
+	<header class="card-head">
+		<div class="card-head__text"><h2>Superusers</h2><p>Tous les droits, sans aucune vérification.</p></div>
+		<a class="btn btn-sm btn-primary" href="{% url 'users:addSuperuser' %}"><i class="fa fa-user-plus"></i> Ajouter</a>
 	</header>
-	<a class="button" href="{% url 'users:addSuperuser' %}"><i class="fa fa-user-plus"></i> Ajouter un superuser</a><br><br>
-	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Utilisateur</th>
-					<th>Profil</th>
-					<th>Administrer</th>
-				</tr>
-			</thead>
-			<tbody>
-				{% for user in superusers %}
-				<tr>
-					<td><a href="{% url 'users:profile' user.pk %}">{{user}}</a></td>
-					<td><a class="button small" href="{% url 'users:profile' user.pk %}"><i class="fa fa-user"></i> Profil</a></td>
-					<td><form method="post" action="{% url 'users:removeSuperuser' user.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer le retrait ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-minus-square"></i> Retirer des superusers</button></form></td>
-				</tr>
-				{% endfor %}
-			</tbody>
-		</table>
-	</div>
+	<ul class="action-list">
+		{% for user in superusers %}
+		<li>
+			<div class="row-flex" style="flex-wrap:nowrap">
+				<a href="{% url 'users:profile' user.pk %}" style="flex:1; min-width:0"><span class="action-list__text">{{ user }}</span></a>
+				<form method="post" action="{% url 'users:removeSuperuser' user.pk %}" class="post-link" onsubmit="return confirm(&quot;Retirer {{ user.username }} des superusers ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger">Retirer</button></form>
+			</div>
+		</li>
+		{% empty %}
+		<li class="empty">Aucun superuser.</li>
+		{% endfor %}
+	</ul>
 </section>
 {% endblock %}

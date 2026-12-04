@@ -8,12 +8,12 @@
 - La déconnexion (`users:logout`) reste en GET (utilisée aussi par la déconnexion automatique en JS).
 
 ### Performance
-- `Product.ranking` : une requête par utilisateur. `stats`, `pintes_user_list`, l'export CSV
+- `Product.ranking` : une requête par utilisateur. `stats`, l'export CSV
   « adhérents » et `Profile.rank` chargent tous les users en Python.
 - `User.__str__` appelle `profile.is_adherent` (requête bannissements) — coûteux dans les listes.
 
 ### Dette / vieillot
-- Soldes dénormalisés (`credit`/`debit`/`direct_debit`) modifiés à la main : risque de dérive.
+- Soldes dénormalisés (`credit`/`debit`) modifiés à la main : risque de dérive.
   Les opérations sont maintenant centralisées dans des helpers de `gestion/views.py`
   (`charge`, `uncharge`, `add_to_keg_history`, `remove_from_keg_history`, `take_from_stock`, …).
 - `Profile.__getattr__` qui délègue à `User` ; `User.add_to_class("__str__", …)`.
@@ -23,7 +23,6 @@
 - Annuler un menu se base sur ses articles **actuels** (si le menu a été modifié depuis la vente,
   le stock / les fûts remis à jour ne correspondent pas exactement).
 - `docs/_build/` (Sphinx généré) versionné ; Font Awesome 5.6.3 via CDN.
-- Le suivi des pintes utilise `window.prompt` (bloqué dans certains navigateurs embarqués).
 
 ## Corrigé (déc. 2026)
 

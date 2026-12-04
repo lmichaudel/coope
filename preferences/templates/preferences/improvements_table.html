@@ -1,0 +1,18 @@
+<div class="table-wrapper">
+	<table class="responsive">
+		<thead><tr><th>Titre</th><th>Type</th><th>Lue</th><th>Date</th><th></th></tr></thead>
+		<tbody>
+			{% for improvement in improvements %}
+			<tr>
+				<td class="cell-title"><a href="{% url 'preferences:improvementProfile' improvement.pk %}">{{ improvement.title }}</a></td>
+				<td data-label="Type"><span class="badge">{{ improvement.get_mode_display }}</span></td>
+				<td data-label="Lue"><i class="fa fa-{{ improvement.seen|yesno:'check yes,times no' }}"></i></td>
+				<td data-label="Date" class="nowrap">{{ improvement.date|date:"d/m/Y" }}</td>
+				<td class="actions"><form method="post" action="{% url 'preferences:changeImprovementState' improvement.pk %}" class="post-link">{% csrf_token %}<button type="submit" class="btn btn-sm"><i class="fa fa-check"></i> {{ toggle_label }}</button></form> <form method="post" action="{% url 'preferences:deleteImprovement' improvement.pk %}" class="post-link" onsubmit="return confirm(&quot;Supprimer cette suggestion ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-trash"></i> Supprimer</button></form></td>
+			</tr>
+			{% empty %}
+			<tr><td colspan="5" class="empty">Rien ici.</td></tr>
+			{% endfor %}
+		</tbody>
+	</table>
+</div>

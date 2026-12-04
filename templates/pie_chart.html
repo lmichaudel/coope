@@ -1,0 +1,42 @@
+{% load static %}{# Pie chart + legend. Context: pie (from coopeV3.charts.pie_chart), pie_id (unique id in the page) #}
+{% with data_id=pie_id|add:"-data" %}
+<div class="pie">
+	<div class="pie__canvas"><canvas id="{{ pie_id }}" role="img" aria-label="Graphique en secteurs, détail dans la légende"></canvas></div>
+	<ul class="pie__legend">
+		{% for s in pie.slices %}
+		<li><span class="pie__swatch" style="background:{{ s.color }}"></span><span class="pie__label">{{ s.label }}</span><span class="pie__value">{{ s.value }}<small>{{ s.percent }} %</small></span></li>
+		{% endfor %}
+	</ul>
+</div>
+{{ pie|json_script:data_id }}
+<script src="{% static 'chart.min.js' %}"></script>
+<script>
+(function () {
+	var pie = JSON.parse(document.getElementById("{{ data_id }}").textContent);
+	new Chart(document.getElementById("{{ pie_id }}").getContext("2d"), {
+		type: "pie",
+		data: {
+			labels: pie.slices.map(function (s) { return s.label; }),
+			datasets: [{
+				data: pie.slices.map(function (s) { return s.value; }),
+				backgroundColor: pie.slices.map(function (s) { return s.color; }),
+				borderColor: "#ffffff",
+				borderWidth: 2
+			}]
+		},
+		options: {
+			maintainAspectRatio: false,
+			legend: { display: false },
+			tooltips: {
+				callbacks: {
+					label: function (item, data) {
+						var s = pie.slices[item.index];
+						return s.label + " : " + s.value + " (" + s.percent + " %)";
+					}
+				}
+			}
+		}
+	});
+})();
+</script>
+{% endwith %}

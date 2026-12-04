@@ -15,23 +15,14 @@ from .acl import active_required, admin_required
 
 def home(request):
     """
-    Redirect the user either to :func:`~gestion.views.manage` view (if connected and staff) or :func:`~coopeV3.views.homepage` view (if connected and not staff) or :func:`~users.views.loginView` view (if not connected).
+    Entry point: bar staff land on the cash register (:func:`~gestion.views.manage`), other members on
+    their profile, anonymous visitors on the login page.
     """
     if request.user.is_authenticated:
         if any(request.user.has_perm(perm) for perm in ('gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.add_refund')):
             return redirect(reverse('gestion:manage'))
-        else:
-            return redirect(reverse('homepage'))
-    else:
-        return redirect(reverse('users:login'))
-
-def homepage(request):
-    """
-    View which displays the :attr:`~preferences.models.GeneralPreferences.home_text` and active :class:`Kegs <gestion.models.Keg>`.
-    """
-    gp, _ = GeneralPreferences.objects.get_or_create(pk=1)
-    kegs = Keg.objects.filter(is_active=True)
-    return render(request, "home.html", {"home_text": gp.home_text, "kegs": kegs})
+        return redirect(reverse('users:profile', kwargs={'pk': request.user.pk}))
+    return redirect(reverse('users:login'))
 
 def coope_runner(request):
     """

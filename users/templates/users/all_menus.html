@@ -1,61 +1,28 @@
 {% extends "base.html" %}
-{% load static %}
-{% block entete %}Menus{%endblock%}
-
-{% block navbar %}
-<ul>
-	<li><a href="#first">Consommations de menus ({{user}})</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Menus{% endblock %}
 {% block content %}
-<section id="first" class="main special">
-	<header class="major">
-		<h2>Consommations de menus (<a href="{% url 'users:profile' user.pk %}">{{user}}</a>)</h2>
-	</header>
-	<section id="rechargements">
-		<div class="table-wrapper">
-			<table>
-				<thead id="headTransaction">
-					<tr>
-						<th>Menu</th>
-						<th>Quantité</th>
-						<th>Montant</th>
-						<th>Type de Paiement</th>
-						<th>Date</th>
-						<th>Annuler</th>
-					</tr>
-				</thead>
-				<tbody id="bodyTransaction">
-					{% for m in menus %}
-					<tr>
-						<td>{{m.menu}}</td>
-						<td>{{m.quantity}}</td>
-						<td>{{m.amount}}</td>
-						<td>{{m.paymentMethod}}</td>
-						<td>{{m.date}}</td>
-						<td>{% if perms.gestion.delete_menuhistory %}<form method="post" action="{% url 'gestion:cancelMenu' m.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer l&#39;annulation ?&quot;)">{% csrf_token %}<button type="submit" class="button small">Annuler</button></form>{% endif %}</td>
-					</tr>
-					{%endfor%}
-				</tbody>
-			</table>
-        </div>
-        <div class="pagination special">
-            <span class="step-links">
-                {% if menus.has_previous %}
-                    <a href="{% url 'users:allMenus' user.pk 1 %}">&laquo; Première </a>
-                    <a href="{% url 'users:allMenus' user.pk menus.previous_page_number %}"> Précédente </a>
-                {% endif %}
-        
-                <span class="current">
-                    Page {{ menus.number }} sur {{ menus.paginator.num_pages }}.
-                </span>
-        
-                {% if menus.has_next %}
-                <a href="{% url 'users:allMenus' user.pk menus.next_page_number %}"> Suivante </a>
-                <a href="{% url 'users:allMenus' user.pk menus.paginator.num_pages %}"> Dernière &raquo;</a>
-                {% endif %}
-            </span>
-        </div>
-	</section>
+<a class="back-link" href="{% url 'users:profile' user.pk %}"><i class="fa fa-arrow-left"></i> Profil de {{ user.username }}</a>
+<section class="card">
+	<header class="card-head"><div class="card-head__text"><h2>Menus de {{ user.username }}</h2></div></header>
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead><tr><th>Menu</th><th class="num">Qté</th><th class="num">Montant</th><th>Paiement</th><th>Date</th><th></th></tr></thead>
+			<tbody>
+				{% for m in menus %}
+				<tr>
+					<td class="cell-title">{{ m.menu }}</td>
+					<td class="num" data-label="Quantité">{{ m.quantity }}</td>
+					<td class="num" data-label="Montant">{{ m.amount }} €</td>
+					<td data-label="Paiement">{{ m.paymentMethod }}</td>
+					<td data-label="Date" class="nowrap">{{ m.date|date:"d/m/Y H:i" }}</td>
+					<td class="actions">{% if perms.gestion.delete_menuhistory %}<form method="post" action="{% url 'gestion:cancelMenu' m.pk %}" class="post-link" onsubmit="return confirm(&quot;Annuler ce menu ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-undo"></i> Annuler</button></form>{% endif %}</td>
+				</tr>
+				{% empty %}
+				<tr><td colspan="6" class="empty">Aucun menu.</td></tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	{% include "users/pagination.html" with page_obj=menus url_name="users:allMenus" %}
 </section>
-{%endblock%}
+{% endblock %}

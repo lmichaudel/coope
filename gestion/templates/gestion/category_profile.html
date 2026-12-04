@@ -1,29 +1,21 @@
 {% extends "base.html" %}
-{% block entete %}Gestion des produits : Profil de {{category}}{% endblock %}
-{% block navbar %}
-<ul>
-  <li><a href="#first">Général</a></li>
-  <li><a href="#second">Liste des produits</a></li>
-</ul>
-{% endblock %}
+{% block entete %}{{ category.name }}{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		  <h2>Général</h2>
-    </header>
-    <a class="button small" href="{% url 'gestion:categoriesList' %}">Liste des catégories</a><br><br>
-    {% if perms.gestion.change_category %}<a href="{% url 'gestion:editCategory' category.pk %}" class="button small">Modifier</a><br>{% endif %}<br>
-        <strong>Nom</strong> : {{ category.name }}<br>
-        <strong>Ordre</strong> : {{ category.order }}<br>
-</section>
-<section id="first" class="main">
-  <header class="major">
-    <h2>Liste des produits ({{category.product_set.all.count}} au total dont {{category.active_products.count}} actifs)</h2>
-  </header>
-  <ul>
-  {% for product in category.product_set.all %}
-    <li><a href="{% url 'gestion:productProfile' product.pk %}">{{product}}</a></li>
-  {% endfor %}
-  </ul>
+<a class="back-link" href="{% url 'gestion:categoriesList' %}"><i class="fa fa-arrow-left"></i> Catégories</a>
+<section class="card">
+	<header class="card-head">
+		<div class="card-head__text">
+			<h2>{{ category.name }}</h2>
+			<p>{% if category.order == 0 %}Masquée dans la caisse{% else %}Position {{ category.order }} dans la caisse{% endif %} · {{ category.product_set.count }} produit{{ category.product_set.count|pluralize }} dont {{ category.active_products.count }} actif{{ category.active_products.count|pluralize }}</p>
+		</div>
+		{% if perms.gestion.change_category %}<a href="{% url 'gestion:editCategory' category.pk %}" class="btn btn-sm"><i class="fa fa-pencil-alt"></i> Modifier</a>{% endif %}
+	</header>
+	<ul class="action-list">
+		{% for product in category.product_set.all %}
+		<li><a href="{% url 'gestion:productProfile' product.pk %}"><span class="action-list__text">{{ product }} <small class="muted">{{ product.amount }} €{% if not product.is_active %} · inactif{% endif %}</small></span></a></li>
+		{% empty %}
+		<li class="empty">Aucun produit dans cette catégorie.</li>
+		{% endfor %}
+	</ul>
 </section>
 {% endblock %}

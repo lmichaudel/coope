@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% load static %}
+{% block entete %}Statistiques de ventes{% endblock %}
+{% block navbar %}
+<ul>
+	<li><a href="#filters">Filtres</a></li>
+	{% if stats %}
+	<li><a href="#chart">Répartition</a></li>
+	<li><a href="#products">Par produit</a></li>
+	<li><a href="#periods">Par période</a></li>
+	{% endif %}
+</ul>
+{% endblock %}
+{% block content %}
+<section id="filters" class="card">
+	<form method="get" action="" id="sales-stats-form">
+		<div class="chips quick-ranges" style="margin-bottom:1rem">
+			<button type="button" class="chip" data-range="today">Aujourd'hui</button>
+			<button type="button" class="chip" data-range="yesterday">Hier</button>
+			<button type="button" class="chip" data-range="7">7 jours</button>
+			<button type="button" class="chip" data-range="30">30 jours</button>
+			<button type="button" class="chip" data-range="month">Ce mois-ci</button>
+			<button type="button" class="chip" data-range="year">Cette année</button>
+		</div>
+		<div class="field-grid field-grid--4">
+			<div class="field">{{ form.begin.label_tag }}{{ form.begin }}</div>
+			<div class="field">{{ form.end.label_tag }}{{ form.end }}</div>
+			<div class="field">{{ form.granularity.label_tag }}{{ form.granularity }}</div>
+			<div class="field">{{ form.payment_method.label_tag }}{{ form.payment_method }}</div>
+		</div>
+		<details{% if form.products.value or form.category.value %} open{% endif %}>
+			<summary style="cursor:pointer; font-weight:600; margin-bottom:.75rem">Filtrer par produit ou catégorie</summary>
+			<div class="field-grid">
+				<div class="field">{{ form.products.label_tag }}{{ form.products }}</div>
+				<div class="field">{{ form.category.label_tag }}{{ form.category }}</div>
+			</div>
+		</details>
+		<div class="check field">{{ form.include_menus }}<label for="{{ form.include_menus.id_for_label }}">Compter les produits vendus dans des menus</label></div>
+		{{ form.non_field_errors }}
+		{% for field in form %}{% if field.errors %}<div class="alert alert-error">{{ field.label }} : {{ field.errors|join:", " }}</div>{% endif %}{% endfor %}
+		{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+		<div class="btn-row">
+			<button type="submit" class="btn btn-primary"><i class="fa fa-filter"></i> Afficher</button>
+			{% if stats %}<a class="btn" href="?{{ export_query }}"><i class="fa fa-file-csv"></i> Export CSV</a>{% endif %}
+		</div>
+	</form>
+</section>
+{% if stats %}
+<section id="chart" class="card">
+	<header class="card-head">
+		<h2>{{ stats.totals.total }} produit{{ stats.totals.total|pluralize }} vendu{{ stats.totals.total|pluralize }}</h2>
+		<p>
+			du {{ form.cleaned_data.begin|date:"l j F Y" }}{% if form.cleaned_data.end != form.cleaned_data.begin %} au {{ form.cleaned_data.end|date:"l j F Y" }}{% endif %}
+			— {{ stats.totals.direct }} en direct ({{ stats.totals.amount|floatformat:2 }} €){% if form.cleaned_data.include_menus %}, {{ stats.totals.in_menus }} dans des menus{% endif %}
+		</p>
+	</header>
+	{% if pie %}
+	{% include "pie_chart.html" with pie=pie pie_id="sales-pie" %}
+	{% else %}
+	<div class="empty"><i class="fa fa-chart-pie"></i>Aucune vente sur cette période avec ces filtres.</div>
+	{% endif %}
+</section>
+{% if stats.rows %}
+<section id="products" class="card">
+	<header class="card-head">
+		<h2>Par produit</h2>
+	</header>
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead>
+				<tr>
+					<th>Produit</th>
+					<th>Catégorie</th>
+					<th class="num">Vendus seuls</th>
+					{% if form.cleaned_data.include_menus %}<th class="num">Dans des menus</th>{% endif %}
+					<th class="num">Total</th>
+					<th class="num">CA (hors menus)</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for row in stats.rows %}
+				<tr>
+					<td class="cell-title"><a href="{% url 'gestion:productProfile' row.product.pk %}">{{ row.product.name }}</a></td>
+					<td data-label="Catégorie">{{ row.product.category }}</td>
+					<td class="num" data-label="Vendus seuls">{{ row.direct }}</td>
+					{% if form.cleaned_data.include_menus %}<td class="num" data-label="Dans des menus">{{ row.in_menus }}</td>{% endif %}
+					<td class="num" data-label="Total"><b>{{ row.total }}</b></td>
+					<td class="num" data-label="CA (hors menus)">{{ row.amount|floatformat:2 }} €</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+			<tfoot>
+				<tr>
+					<td colspan="2">Total</td>
+					<td class="num">{{ stats.totals.direct }}</td>
+					{% if form.cleaned_data.include_menus %}<td class="num">{{ stats.totals.in_menus }}</td>{% endif %}
+					<td class="num">{{ stats.totals.total }}</td>
+					<td class="num">{{ stats.totals.amount|floatformat:2 }} €</td>
+				</tr>
+			</tfoot>
+		</table>
+	</div>
+	{% if form.cleaned_data.include_menus and stats.totals.in_menus %}
+	<p class="muted text-small">Les produits des menus sont comptés d'après la composition actuelle de chaque menu. Le CA des menus n'est pas réparti par produit.</p>
+	{% endif %}
+</section>
+<section id="periods" class="card">
+	<header class="card-head">
+		<h2>Par période</h2>
+	</header>
+	<div class="table-wrapper">
+		<table>
+			<thead><tr><th>Période</th><th class="num">Produits vendus</th></tr></thead>
+			<tbody>
+				{% for period in periods %}
+				<tr{% if not period.total %} class="empty"{% endif %}><td>{{ period.label }}</td><td class="num">{% if period.total %}<b>{{ period.total }}</b>{% else %}—{% endif %}</td></tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+	<p class="muted text-small">Le détail par produit et par période est dans l'export CSV.</p>
+</section>
+{% endif %}
+{% endif %}
+<style>
+	#periods tr.empty td { color: var(--ink-3); }
+	@media (max-width: 719px) { table.responsive tfoot { display: none; } }
+</style>
+{{ form.media }}
+<script>
+$(function () {
+	// Quick date ranges
+	function iso(d) {
+		return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+	}
+	$(".quick-ranges [data-range]").on("click", function (e) {
+		e.preventDefault();
+		var today = new Date(), begin = new Date(today), end = new Date(today);
+		var range = $(this).data("range");
+		if (range === "yesterday") { begin.setDate(today.getDate() - 1); end = new Date(begin); }
+		else if (range === 7 || range === 30) { begin.setDate(today.getDate() - range + 1); }
+		else if (range === "month") { begin = new Date(today.getFullYear(), today.getMonth(), 1); }
+		else if (range === "year") { begin = new Date(today.getFullYear(), 0, 1); }
+		$("#id_begin").val(iso(begin));
+		$("#id_end").val(iso(end));
+		$("#sales-stats-form").submit();
+	});
+});
+</script>
+{% endblock %}

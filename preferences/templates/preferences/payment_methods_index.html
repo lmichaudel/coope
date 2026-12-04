@@ -1,42 +1,26 @@
 {% extends "base.html" %}
-{% block entete %}Gestion des moyens de paiement{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">Liste des moyens de paiement</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Moyens de paiement{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Liste des moyens de paiement</h2>
+<section class="card">
+	<header class="card-head">
+		<div class="card-head__text"><h2>Moyens de paiement</h2></div>
+		{% if perms.preferences.add_paymentmethod %}<a class="btn btn-sm btn-primary" href="{% url 'preferences:addPaymentMethod' %}"><i class="fa fa-plus"></i> Créer</a>{% endif %}
 	</header>
-	{% if perms.preferences.add_paymentmethod %}
-	<a class="button" href="{% url 'preferences:addPaymentMethod' %}"><i class="fa fa-plus-square"></i> Créer un moyen de paiement</a><br><br>
-	{% endif %}
 	<div class="table-wrapper">
-		<table>
-			<thead>
-				<tr>
-					<th>Nom</th>
-					<th>Actif ?</th>
-					<th>Cotisations ?</th>
-					<th>Rechargements ?</th>
-					<th>Affecte le solde</th>
-					<th>Icône</th>
-					<th>Administration</th>
-				</tr>
-			</thead>
+		<table class="responsive">
+			<thead><tr><th>Nom</th><th>Actif</th><th>Cotisations</th><th>Rechargements</th><th>Débite le solde</th><th></th></tr></thead>
 			<tbody>
 				{% for pm in paymentMethods %}
 				<tr>
-					<td>{{ pm.name }} </td>
-					<td><i class="fa fa-{{ pm.is_active | yesno:'check,times'}}"></i></td>
-					<td><i class="fa fa-{{ pm.is_usable_in_cotisation | yesno:'check,times' }}"></i></td>
-					<td><i class="fa fa-{{ pm.is_usable_in_reload | yesno:'check,times' }}"></i></td>
-					<td><i class="fa fa-{{ pm.affect_balance | yesno:'check,times' }}"></i></td>
-					<td><i class="fa fa-{{ pm.icon }}"></i></td>
-					<td>{% if perms.preferences.change_paymentmethod %}<a class="button small" href="{% url 'preferences:editPaymentMethod' pm.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a> {% endif %}{% if perms.preferences.delete_paymentmethod %}<form method="post" action="{% url 'preferences:deletePaymentMethod' pm.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
+					<td class="cell-title">{% if pm.icon %}<i class="fa fa-{{ pm.icon }}"></i>&nbsp;{% endif %}{{ pm.name }}</td>
+					<td data-label="Actif"><i class="fa fa-{{ pm.is_active|yesno:'check yes,times no' }}"></i></td>
+					<td data-label="Cotisations"><i class="fa fa-{{ pm.is_usable_in_cotisation|yesno:'check yes,times no' }}"></i></td>
+					<td data-label="Rechargements"><i class="fa fa-{{ pm.is_usable_in_reload|yesno:'check yes,times no' }}"></i></td>
+					<td data-label="Débite le solde"><i class="fa fa-{{ pm.affect_balance|yesno:'check yes,times no' }}"></i></td>
+					<td class="actions">{% if perms.preferences.change_paymentmethod %}<a class="btn btn-sm" href="{% url 'preferences:editPaymentMethod' pm.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a> {% endif %}{% if perms.preferences.delete_paymentmethod %}<form method="post" action="{% url 'preferences:deletePaymentMethod' pm.pk %}" class="post-link" onsubmit="return confirm(&quot;Supprimer ce moyen de paiement ?&quot;)">{% csrf_token %}<button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
 				</tr>
+				{% empty %}
+				<tr><td colspan="6" class="empty">Aucun moyen de paiement.</td></tr>
 				{% endfor %}
 			</tbody>
 		</table>

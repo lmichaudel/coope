@@ -1,17 +1,10 @@
 {% extends 'base.html' %}
-{% block entete %}Erreur 500{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">Erreur 500</a></li>
-</ul>
-{% endblock %}
+{% block entete %}Erreur{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>Erreur 500</h2>
-	</header>
-	<section>
-		Une erreur inconnue jusqu'à lors s'est produite. Un mail a été envoyé aux administrateurs et le problème sera résolu sous peu. Vous pouvez revenir à l'accueil en cliquant <a href="{% url 'home' %}">ici</a>.
-	</section>
+<section class="card empty" style="max-width:640px; margin:1rem auto">
+	<i class="fa fa-bug"></i>
+	<h2>Erreur 500 : quelque chose s'est mal passé</h2>
+	<p>Une erreur inattendue s'est produite. Les administrateurs ont été prévenus par e-mail.</p>
+	<a class="btn btn-primary" href="{% url 'home' %}"><i class="fa fa-home"></i> Retour à l'accueil</a>
 </section>
 {% endblock %}

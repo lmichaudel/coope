@@ -6,7 +6,7 @@ from django.http import HttpResponse, Http404
 from django.contrib.auth.models import User, Group
 from django.contrib.auth.decorators import login_required, permission_required
 from django.utils import timezone
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseRedirect, QueryDict
 from django.db import transaction
 from django.conf import settings
 from django.db.models import Q
@@ -14,57 +14,80 @@ from django.db.models import Q
 from datetime import datetime, timedelta
 
 from django_tex.views import render_to_pdf
+from coopeV3.charts import pie_chart
 from coopeV3.acl import active_required, acl_or, admin_required, AutocompleteAccessMixin
 from coopeV3.utils import compute_price
 
+import csv
 import json
 from dal import autocomplete
 from decimal import Decimal, InvalidOperation
 import os
 from math import floor, ceil
 
-from .forms import ReloadForm, RefundForm, ProductForm, CreateKegForm, EditKegForm, MenuForm, GestionForm, SearchMenuForm, SearchProductForm, SelectPositiveKegForm, SelectActiveKegForm, PinteForm, GenerateReleveForm, CategoryForm, SearchCategoryForm, GenerateInvoiceForm, ComputePriceForm
-from .models import Product, Menu, Keg, ConsumptionHistory, KegHistory, Consumption, MenuHistory, Pinte, Reload, Refund, Category
+from .forms import ReloadForm, RefundForm, ProductForm, CreateKegForm, EditKegForm, MenuForm, GestionForm, SearchMenuForm, SearchProductForm, SelectPositiveKegForm, SelectActiveKegForm, GenerateReleveForm, CategoryForm, SearchCategoryForm, GenerateInvoiceForm, ComputePriceForm, SalesStatsForm
+from .models import Product, Menu, Keg, ConsumptionHistory, KegHistory, Consumption, MenuHistory, Reload, Refund, Category
 from users.models import School
 from preferences.models import PaymentMethod, GeneralPreferences, Cotisation, DivideHistory, PriceProfile
 from users.models import CotisationHistory
+from .stats import compute_sales_stats, StatsError
 
 @active_required
 @login_required
 @acl_or('gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.add_refund')
 def manage(request):
     """
-    Displays the manage view.
+    Displays the manage view (cash register).
     """
-    categories = Category.objects.exclude(order=0).order_by('order')
+    gp, _ = GeneralPreferences.objects.get_or_create(pk=1)
     pay_buttons = PaymentMethod.objects.filter(is_active=True)
     gestion_form = GestionForm(request.POST or None)
     reload_form = ReloadForm(request.POST or None)
     refund_form = RefundForm(request.POST or None)
-    bieresPression = []
-    menus = Menu.objects.filter(is_active=True)
-    kegs = Keg.objects.filter(is_active=True)
-    gp, _ = GeneralPreferences.objects.get_or_create(pk=1)
-    cotisations = Cotisation.objects.all()
-    floating_buttons = gp.floating_buttons
-    for keg in kegs:
-        if(keg.pinte):
-            bieresPression.append(keg.pinte)
-        if(keg.demi):
-            bieresPression.append(keg.demi)
-        if(keg.galopin):
-            bieresPression.append(keg.galopin)
+
+    def product_item(product, draft=False):
+        return {
+            "kind": "product", "pk": product.pk, "name": product.name, "amount": product.amount,
+            "adherent": product.adherentRequired,
+            "draft": draft,
+        }
+
+    sections = []
+    draft_items = []
+    for keg in Keg.objects.filter(is_active=True).select_related("pinte", "demi", "galopin"):
+        for product in (keg.pinte, keg.demi, keg.galopin):
+            if product:
+                draft_items.append(product_item(product, draft=True))
+    if draft_items:
+        sections.append({"id": "pos-pression", "title": "Pressions", "items": draft_items})
+    for category in Category.objects.exclude(order=0).order_by('order'):
+        items = [product_item(p) for p in category.active_products.filter(draft_category=Product.DRAFT_NONE).order_by("name")]
+        if items:
+            sections.append({"id": "pos-cat-%d" % category.pk, "title": category.name, "items": items})
+    menu_items = []
+    for menu in Menu.objects.filter(is_active=True).prefetch_related("articles"):
+        articles = list(menu.articles.all())
+        menu_items.append({
+            "kind": "menu", "pk": menu.pk, "name": menu.name, "amount": menu.amount,
+            "adherent": any(a.adherentRequired for a in articles),
+            "detail": ", ".join(a.name for a in articles),
+        })
+    if menu_items:
+        sections.append({"id": "pos-menus", "title": "Menus", "items": menu_items})
+    cotisation_items = [{
+        "kind": "cotisation", "pk": c.pk, "name": "Cotisation %d jours" % c.duration, "amount": c.amount,
+        "adherent": False,
+    } for c in Cotisation.objects.all()]
     return render(request, "gestion/manage.html", {
         "gestion_form": gestion_form,
         "reload_form": reload_form,
         "refund_form": refund_form,
         "forms_media": gestion_form.media + reload_form.media + refund_form.media,
-        "bieresPression": bieresPression,
-        "categories": categories,
-        "menus": menus,
-        "pay_buttons": pay_buttons,
-        "floating_buttons": floating_buttons,
-        "cotisations": cotisations
+        "sections": sections,
+        "cotisation_items": cotisation_items,
+        # everything is charged to the account; an optional reload (cash, Lydia…) is added to the same order
+        "account_method": pay_buttons.filter(affect_balance=True).first(),
+        "reload_methods": pay_buttons.filter(is_usable_in_reload=True, affect_balance=False),
         })
 
 class OrderError(Exception):
@@ -151,14 +174,13 @@ def put_back_in_stock(product, quantity):
 
 def charge(user, paymentMethod, amount):
     """
-    Charge ``amount`` to ``user``: on the account balance if ``paymentMethod`` affects the balance, else as a direct debit.
+    Charge ``amount`` to ``user``'s account if ``paymentMethod`` affects the balance. A payment made with
+    another method (cash…) is only recorded in the histories and does not touch the profile counters.
     """
     if paymentMethod.affect_balance:
         if user.profile.balance < amount:
             raise OrderError("Solde insuffisant")
         user.profile.debit += amount
-    else:
-        user.profile.direct_debit += amount
 
 
 def uncharge(user, paymentMethod, amount):
@@ -167,8 +189,6 @@ def uncharge(user, paymentMethod, amount):
     """
     if paymentMethod.affect_balance:
         user.profile.debit -= amount
-    else:
-        user.profile.direct_debit -= amount
 
 
 def add_consumption(user, product, quantity):
@@ -212,7 +232,7 @@ def order(request):
     """
     try:
         with transaction.atomic():
-            for key in ("user", "paymentMethod", "order", "menus", "listPintes", "cotisations", "reloads"):
+            for key in ("user", "paymentMethod", "order", "menus", "cotisations", "reloads"):
                 if key not in request.POST:
                     raise OrderError("Erreur du post.")
             user = User.objects.filter(pk=request.POST['user']).first() if request.POST['user'].isdigit() else None
@@ -225,12 +245,10 @@ def order(request):
             try:
                 order = json.loads(request.POST["order"])
                 menus = json.loads(request.POST["menus"])
-                listPintes = json.loads(request.POST["listPintes"])
                 cotisations = json.loads(request.POST['cotisations'])
                 reloads = json.loads(request.POST['reloads'])
             except ValueError:
                 raise OrderError("Erreur du post.")
-            gp, _ = GeneralPreferences.objects.get_or_create(pk=1)
             # Load and validate every line before touching anything
             order = [(get_object_or_404(Product, pk=o["pk"]), parse_quantity(o["quantity"])) for o in order]
             menus = [(get_object_or_404(Menu, pk=m["pk"]), parse_quantity(m["quantity"])) for m in menus]
@@ -275,13 +293,6 @@ def order(request):
             adherentRequired = any(p.adherentRequired for p, _ in order) or any(m.adherent_required for m, _ in menus)
             if adherentRequired and not user.profile.is_adherent:
                 raise OrderError("N'est pas adhérent et devrait l'être.")
-            # Release every pint of the order, check that the user has not lost too many pints, then allocate them
-            for pinte in listPintes:
-                allocate(pinte, None)
-            if gp.use_pinte_monitoring and gp.lost_pintes_allowed and user.profile.nb_pintes >= gp.lost_pintes_allowed:
-                raise OrderError("Impossible de réaliser la commande : l'utilisateur a perdu trop de pintes.")
-            for pinte in listPintes:
-                allocate(pinte, user)
             for product, quantity in order:
                 amount = product.amount * quantity
                 add_to_keg_history(product, quantity, amount)
@@ -324,9 +335,9 @@ def reload(request):
         amount = reload_form.cleaned_data['amount']
         user.profile.credit += amount
         user.save()
-        messages.success(request, "Le compte de " + user.username + " a bien été crédité de " + str(amount) + "€")
+        messages.success(request, "Le compte de " + user.username + " a été crédité de " + str(amount) + " €.")
     else:
-        messages.error(request, "Le rechargement a échoué")
+        messages.error(request, "Le rechargement a échoué.")
     return redirect(reverse('gestion:manage'))
 
 @require_POST
@@ -368,11 +379,11 @@ def refund(request):
             refund_entry.save()
             user.profile.credit -= amount
             user.save()
-            messages.success(request, "Le compte de " + user.username + " a bien été remboursé de " + str(amount) + "€")
+            messages.success(request, "Le compte de " + user.username + " a été remboursé de " + str(amount) + " €.")
         else:
-            messages.error(request, "Impossible de rembourser l'utilisateur " + user.username + " de " + str(amount)  + "€ : il n'a que " + str(user.profile.balance)  + "€ sur son compte.")
+            messages.error(request, "Impossible de rembourser " + str(amount) + " € à " + user.username + " : son solde n'est que de " + str(user.profile.balance) + " €.")
     else:
-        messages.error(request, "Le remboursement a échoué")
+        messages.error(request, "Le remboursement a échoué.")
     return redirect(reverse('gestion:manage'))
 
 @require_POST
@@ -397,7 +408,7 @@ def cancel_consumption(request, pk):
         put_back_in_stock(product, consumption.quantity)
         remove_from_keg_history(product, consumption.quantity, consumption.amount, consumption.date)
         consumption.delete()
-    messages.success(request, "La consommation a bien été annulée")
+    messages.success(request, "La consommation a bien été annulée.")
     return redirect(reverse('users:profile', kwargs={'pk': user.pk}))
 
 @require_POST
@@ -423,7 +434,7 @@ def cancel_menu(request, pk):
             user.profile.alcohol -= alcohol_quantity(article, quantity)
         user.save()
         menu_history.delete()
-    messages.success(request, "La consommation du menu a bien été annulée")
+    messages.success(request, "Le menu a bien été annulé.")
     return redirect(reverse('users:profile', kwargs={'pk': user.pk}))
 
 ########## Products ##########
@@ -447,9 +458,9 @@ def addProduct(request):
     form = ProductForm(request.POST or None)
     if(form.is_valid()):
         product = form.save()
-        messages.success(request, "Le produit a bien été ajouté")
+        messages.success(request, "Le produit a bien été ajouté.")
         return redirect(reverse('gestion:productProfile', kwargs={'pk':product.pk}))
-    return render(request, "form.html", {"form": form, "form_title": "Ajout d'un produit", "form_button": "Ajouter", "form_button_icon": "plus-square"})
+    return render(request, "form.html", {"form": form, "form_title": "Nouveau produit", "form_button": "Créer le produit", "form_button_icon": "plus-square"})
 
 @active_required
 @login_required
@@ -465,9 +476,9 @@ def editProduct(request, pk):
     form = ProductForm(request.POST or None, instance=product)
     if(form.is_valid()):
         form.save()
-        messages.success(request, "Le produit a bien été modifié")
+        messages.success(request, "Le produit a bien été modifié.")
         return redirect(reverse('gestion:productProfile', kwargs={'pk':product.pk}))
-    return render(request, "form.html", {"form": form, "form_title": "Modification d'un produit", "form_button": "Modifier", "form_button_icon": "pencil-alt"})
+    return render(request, "form.html", {"form": form, "form_title": "Modifier le produit", "form_button": "Enregistrer", "form_button_icon": "pencil-alt"})
 
 @active_required
 @login_required
@@ -489,7 +500,7 @@ def searchProduct(request):
     form = SearchProductForm(request.POST or None)
     if(form.is_valid()):
         return redirect(reverse('gestion:productProfile', kwargs={'pk': form.cleaned_data['product'].pk }))
-    return render(request, "form.html", {"form": form, "form_title":"Rechercher un produit", "form_button": "Rechercher", "form_button_icon": "search"})
+    return render(request, "form.html", {"form": form, "form_title": "Rechercher un produit", "form_button": "Afficher le produit", "form_button_icon": "search"})
 
 @active_required
 @login_required
@@ -514,11 +525,7 @@ def getProduct(request, pk):
         The primary key of the :class:`gestion.models.Product` to get infos.
     """
     product = get_object_or_404(Product, pk=pk)
-    if product.draft_category == Product.DRAFT_PINTE:
-        nb_pintes = 1
-    else:
-        nb_pintes = 0
-    data = json.dumps({"pk": product.pk, "name": product.name, "amount": product.amount, "needQuantityButton": product.needQuantityButton, "nb_pintes": nb_pintes}, default=float)
+    data = json.dumps({"pk": product.pk, "name": product.name, "amount": product.amount, "needQuantityButton": product.needQuantityButton}, default=float)
     return HttpResponse(data, content_type='application/json')
 
 @require_POST
@@ -535,7 +542,7 @@ def switch_activate(request, pk):
     product = get_object_or_404(Product, pk=pk)
     product.is_active = 1 - product.is_active
     product.save()
-    messages.success(request, "La disponibilité du produit a bien été changée")
+    messages.success(request, "La disponibilité du produit a été mise à jour.")
     return redirect(reverse('gestion:productProfile', kwargs={'pk': product.pk}))
 
 class ProductsAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
@@ -597,7 +604,7 @@ def addKeg(request):
         try:
             price_profile = PriceProfile.objects.get(use_for_draft=True)
         except:
-            messages.error(request, "Il n'y a pas de profil de prix pour les pressions")
+            messages.error(request, "Aucun profil de prix n'est défini pour les pressions.")
             return redirect(reverse('preferences:priceProfilesIndex'))
         keg = form.save(commit=False)
         pinte_price = compute_price(form.cleaned_data["amount"]/(2*form.cleaned_data["capacity"]), price_profile.a, price_profile.b, price_profile.c, price_profile.alpha)
@@ -654,9 +661,9 @@ def addKeg(request):
             galopin.save()
             keg.galopin = galopin
         keg = form.save()
-        messages.success(request, "Le fût " + keg.name + " a bien été ajouté")
+        messages.success(request, "Le fût " + keg.name + " a bien été ajouté.")
         return redirect(reverse('gestion:kegsList'))
-    return render(request, "form.html", {"form":form, "form_title": "Ajout d'un fût", "form_button": "Ajouter", "form_button_icon": "plus-square"})
+    return render(request, "form.html", {"form":form, "form_title": "Nouveau fût", "form_button": "Créer le fût", "form_button_icon": "plus-square"})
 
 @active_required
 @login_required
@@ -674,7 +681,7 @@ def editKeg(request, pk):
         try:
             price_profile = PriceProfile.objects.get(use_for_draft=True)
         except:
-            messages.error(request, "Il n'y a pas de profil de prix pour les pressions")
+            messages.error(request, "Aucun profil de prix n'est défini pour les pressions.")
             return redirect(reverse('preferences:priceProfilesIndex'))
         keg = form.save()
         # Update produtcs
@@ -694,9 +701,9 @@ def editKeg(request, pk):
             keg.galopin.amount = ceil(2.5 * pinte_price)/10
             keg.galopin.name = "Galopin " + name
             keg.galopin.save()
-        messages.success(request, "Le fût a bien été modifié")
+        messages.success(request, "Le fût a bien été modifié.")
         return redirect(reverse('gestion:kegsList'))
-    return render(request, "form.html", {"form": form, "form_title": "Modification d'un fût", "form_button": "Modifier", "form_button_icon": "pencil-alt"})
+    return render(request, "form.html", {"form": form, "form_title": "Modifier le fût", "form_button": "Enregistrer", "form_button_icon": "pencil-alt"})
 
 @active_required
 @login_required
@@ -727,9 +734,9 @@ def openKeg(request):
         if keg.galopin:
             keg.galopin.is_active = True
             keg.galopin.save()
-        messages.success(request, "Le fut a bien été percuté")
+        messages.success(request, "Le fût a bien été percuté.")
         return redirect(reverse('gestion:kegsList'))
-    return render(request, "form.html", {"form": form, "form_title":"Percutage d'un fût", "form_button":"Percuter", "form_button_icon": "fill-drip"})
+    return render(request, "form.html", {"form": form, "form_title": "Percuter un fût", "form_button": "Percuter", "form_button_icon": "fill-drip"})
 
 @require_POST
 @active_required
@@ -763,9 +770,9 @@ def openDirectKeg(request, pk):
         if keg.galopin:
             keg.galopin.is_active = True
             keg.galopin.save()
-        messages.success(request, "Le fût a bien été percuté")
+        messages.success(request, "Le fût a bien été percuté.")
     else:
-        messages.error(request, "Il n'y a pas de fût en stock")
+        messages.error(request, "Il n'y a plus de fût de ce type en réserve.")
     return redirect(reverse('gestion:kegsList'))
 
 @active_required
@@ -793,9 +800,9 @@ def closeKeg(request):
         if keg.galopin:
             keg.galopin.is_active = False
             keg.galopin.save()
-        messages.success(request, "Le fût a bien été fermé")
+        messages.success(request, "Le fût a bien été fermé.")
         return redirect(reverse('gestion:kegsList'))
-    return render(request, "form.html", {"form": form, "form_title":"Fermeture d'un fût", "form_button":"Fermer le fût", "form_button_icon": "fill"})
+    return render(request, "form.html", {"form": form, "form_title": "Fermer un fût", "form_button": "Fermer le fût", "form_button_icon": "fill"})
 
 @require_POST
 @active_required
@@ -825,9 +832,9 @@ def closeDirectKeg(request, pk):
         if keg.galopin:
             keg.galopin.is_active = False
             keg.galopin.save()
-        messages.success(request, "Le fût a bien été fermé")
+        messages.success(request, "Le fût a bien été fermé.")
     else:
-        messages.error(request, "Le fût n'est pas ouvert")
+        messages.error(request, "Ce fût n'est pas percuté.")
     return redirect(reverse('gestion:kegsList'))
 
 @active_required
@@ -888,9 +895,9 @@ def addMenu(request):
     extra_css = "#id_articles{height:200px;}"
     if(form.is_valid()):
         menu = form.save()
-        messages.success(request, "Le menu " + menu.name + " a bien été ajouté")
+        messages.success(request, "Le menu " + menu.name + " a bien été ajouté.")
         return redirect(reverse('gestion:menusList'))
-    return render(request, "form.html", {"form":form, "form_title": "Ajout d'un menu", "form_button": "Ajouter", "form_button_icon": "plus-square", "extra_css": extra_css})
+    return render(request, "form.html", {"form":form, "form_title": "Nouveau menu", "form_button": "Créer le menu", "form_button_icon": "plus-square", "extra_css": extra_css})
 
 @active_required
 @login_required
@@ -907,9 +914,9 @@ def edit_menu(request, pk):
     extra_css = "#id_articles{height:200px;}"
     if form.is_valid():
         form.save()
-        messages.success(request, "Le menu a bien été modifié")
+        messages.success(request, "Le menu a bien été modifié.")
         return redirect(reverse('gestion:menusList'))
-    return render(request, "form.html", {"form": form, "form_title": "Modification d'un menu", "form_button": "Modifier", "form_button_icon": "pencil-alt", "extra_css": extra_css})
+    return render(request, "form.html", {"form": form, "form_title": "Modifier le menu", "form_button": "Enregistrer", "form_button_icon": "pencil-alt", "extra_css": extra_css})
 
 @active_required
 @login_required
@@ -922,7 +929,7 @@ def searchMenu(request):
     if(form.is_valid()):
         menu = form.cleaned_data['menu']
         return redirect(reverse('gestion:editMenu', kwargs={'pk':menu.pk}))
-    return render(request, "form.html", {"form": form, "form_title": "Recherche d'un menu", "form_button": "Modifier", "form_button_icon": "search"})
+    return render(request, "form.html", {"form": form, "form_title": "Rechercher un menu", "form_button": "Modifier le menu", "form_button_icon": "search"})
 
 @active_required
 @login_required
@@ -945,7 +952,7 @@ def switch_activate_menu(request, pk):
     menu = get_object_or_404(Menu, pk=pk)
     menu.is_active = 1 - menu.is_active
     menu.save()
-    messages.success(request, "La disponibilité du menu a bien été changée")
+    messages.success(request, "La disponibilité du menu a été mise à jour.")
     return redirect(reverse('gestion:menusList'))
 
 @active_required
@@ -959,11 +966,7 @@ def get_menu(request, pk):
         The primary key of the :class:`gestion.models.Menu`.
     """
     menu = get_object_or_404(Menu, pk=pk)
-    nb_pintes = 0
-    for article in menu.articles.all():
-        if article.draft_category == Product.DRAFT_PINTE:
-            nb_pintes +=1
-    data = json.dumps({"pk": menu.pk, "name": menu.name, "amount" : menu.amount, "needQuantityButton": False, "nb_pintes": nb_pintes}, default=float)
+    data = json.dumps({"pk": menu.pk, "name": menu.name, "amount" : menu.amount, "needQuantityButton": False}, default=float)
     return HttpResponse(data, content_type='application/json')
 
 class MenusAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
@@ -994,121 +997,6 @@ def ranking(request):
         product_ranking = None
     return render(request, "gestion/ranking.html", {"bestBuyers": bestBuyers, "bestDrinkers": bestDrinkers, "product_ranking": product_ranking, "form": form})
 
-########## Pinte monitoring ##########
-
-def allocate(pinte_pk, user):
-    """
-    Allocate a :class:`gestion.models.Pinte` to a user (:class:`django.contrib.auth.models.User`) or release the pinte if user is None
-    """
-    try:
-        pinte = Pinte.objects.get(pk=pinte_pk)
-        if pinte.current_owner is not None:
-            pinte.previous_owner = pinte.current_owner
-        pinte.current_owner = user
-        pinte.save()
-        return True
-    except Pinte.DoesNotExist:
-        return False
-
-@require_POST
-@active_required
-@login_required
-@permission_required('gestion.change_pinte')
-def release(request, pinte_pk):
-    """
-    View to release a :class:`gestion.models.Pinte`.
-
-    pinte_pk
-        The primary key of the :class:`gestion.models.Pinte` to release.
-    """
-    if allocate(pinte_pk, None):
-        messages.success(request, "La pinte a bien été libérée")
-    else:
-        messages.error(request, "Impossible de libérer la pinte")
-    return redirect(reverse('gestion:pintesList'))
-
-@active_required
-@login_required
-@permission_required('gestion.add_pinte')
-def add_pintes(request):
-    """
-    Displays a :class:`gestion.forms.PinteForm` to add one or more :class:`gestion.models.Pinte`.
-    """
-    form = PinteForm(request.POST or None)
-    if form.is_valid():
-        ids = form.cleaned_data['ids']
-        if ids.strip() != "":
-            try:
-                ids = [int(x) for x in ids.split()]
-            except ValueError:
-                messages.error(request, "Les numéros doivent être des entiers séparés par des espaces")
-                return redirect(request.path)
-        elif form.cleaned_data['begin'] is not None and form.cleaned_data['end'] is not None:
-            ids = range(form.cleaned_data['begin'], form.cleaned_data['end'] + 1)
-        else:
-            messages.error(request, "Renseignez des numéros ou un début et une fin")
-            return redirect(request.path)
-        i = 0
-        for id in ids:
-            if not Pinte.objects.filter(pk=id).exists():
-                new_pinte = Pinte(pk=int(id))
-                new_pinte.save()
-                i += 1
-        messages.success(request, str(i) + " pinte(s) a(ont) été ajoutée(s)")
-        return redirect(reverse('gestion:productsIndex'))
-    return render(request, "form.html", {"form": form, "form_title": "Ajouter des pintes", "form_button": "Ajouter", "form_button_icon": "plus-square"})
-
-@active_required
-@login_required
-@permission_required('gestion.change_pinte')
-def release_pintes(request):
-    """
-    Displays a :class:`gestion.forms.PinteForm` to release one or more :class:`gestion.models.Pinte`.
-    """
-    form = PinteForm(request.POST or None)
-    if form.is_valid():
-        ids = form.cleaned_data['ids']
-        if ids.strip() != "":
-            try:
-                ids = [int(x) for x in ids.split()]
-            except ValueError:
-                messages.error(request, "Les numéros doivent être des entiers séparés par des espaces")
-                return redirect(request.path)
-        elif form.cleaned_data['begin'] is not None and form.cleaned_data['end'] is not None:
-            ids = range(form.cleaned_data['begin'], form.cleaned_data['end'] + 1)
-        else:
-            messages.error(request, "Renseignez des numéros ou un début et une fin")
-            return redirect(request.path)
-        i = 0
-        for id in ids:
-            if allocate(id, None):
-                i += 1
-        messages.success(request, str(i) + " pinte(s) a(ont) été libérée(s)")
-        return redirect(reverse('gestion:productsIndex'))
-    return render(request, "form.html", {"form": form, "form_title": "Libérer des pintes", "form_button": "Libérer", "form_button_icon": "glass-whiskey"})
-
-@active_required
-@login_required
-@permission_required('gestion.view_pinte')
-def pintes_list(request):
-    """
-    Displays the list of :class:`gestion.models.Pinte`
-    """
-    free_pintes = Pinte.objects.filter(current_owner=None)
-    taken_pintes = Pinte.objects.exclude(current_owner=None)
-    return render(request, "gestion/pintes_list.html", {"free_pintes": free_pintes, "taken_pintes": taken_pintes})
-
-@active_required
-@login_required
-@permission_required('auth.view_user')
-def pintes_user_list(request):
-    """
-    Displays the list of user, who have unreturned :class:`Pinte(s) <gestion.models.Pinte>`.
-    """
-    pks = [x.pk for x in User.objects.all() if x.profile.nb_pintes > 0]
-    users = User.objects.filter(pk__in=pks)
-    return render(request, "gestion/pintes_user_list.html", {"users": users})
-
 @active_required
 @login_required
 @permission_required('users.can_generate_invoices')
@@ -1126,8 +1014,8 @@ def gen_invoice(request):
                 product.append(sub_total)
                 total += sub_total
         except (IndexError, InvalidOperation):
-            messages.error(request, "Les produits doivent être au format nom;prix;quantité, un par ligne")
-            return render(request, "form.html", {"form": form, "form_title": "Génération d'une facture", "form_button": "Générer", "form_button_icon": "file-pdf"})
+            messages.error(request, "Les produits doivent être au format nom;prix;quantité, un par ligne.")
+            return render(request, "form.html", {"form": form, "form_title": "Générer une facture", "form_button": "Générer le PDF", "form_button_icon": "file-pdf"})
         return render_to_pdf(
             request,
             'gestion/invoice.tex',
@@ -1146,7 +1034,7 @@ def gen_invoice(request):
             }, 
             filename="FE" + form.cleaned_data["invoice_number"] + ".pdf")
     else:
-        return render(request, "form.html", {"form": form, "form_title": "Génération d'une facture", "form_button": "Générer", "form_button_icon": "file-pdf"})
+        return render(request, "form.html", {"form": form, "form_title": "Générer une facture", "form_button": "Générer le PDF", "form_button_icon": "file-pdf"})
 
 @active_required
 @login_required
@@ -1181,7 +1069,7 @@ def gen_releve(request):
         now = timezone.now()
         return render_to_pdf(request, 'gestion/releve.tex', {"consumptions": consumptions, "menus": menus, "reloads": reloads, "refunds": refunds, "cotisations": cotisations, "begin": begin, "end": end, "now": now, "value_especes": value_especes, "value_lydia": value_lydia, "value_cheque": value_cheque}, filename="releve.pdf")
     else:
-        return render(request, "form.html", {"form": form, "form_title": "Génération d'un relevé", "form_button": "Générer", "form_button_icon": "file-pdf"})
+        return render(request, "form.html", {"form": form, "form_title": "Relevé de caisse", "form_p": "Toutes les opérations entre deux dates, au format PDF.", "form_button": "Générer le PDF", "form_button_icon": "file-pdf"})
 
 @active_required
 @login_required
@@ -1229,9 +1117,9 @@ def addCategory(request):
     form = CategoryForm(request.POST or None)
     if(form.is_valid()):
         category = form.save()
-        messages.success(request, "La catégorie a bien été ajoutée")
+        messages.success(request, "La catégorie a bien été ajoutée.")
         return redirect(reverse('gestion:categoryProfile', kwargs={'pk':category.pk}))
-    return render(request, "form.html", {"form": form, "form_title": "Ajout d'une catégorie", "form_button": "Ajouter", "form_button_icon": "plus-square"})
+    return render(request, "form.html", {"form": form, "form_title": "Nouvelle catégorie", "form_button": "Créer la catégorie", "form_button_icon": "plus-square"})
 
 @active_required
 @login_required
@@ -1247,9 +1135,9 @@ def editCategory(request, pk):
     form = CategoryForm(request.POST or None, instance=category)
     if(form.is_valid()):
         form.save()
-        messages.success(request, "La catégorie a bien été modifiée")
+        messages.success(request, "La catégorie a bien été modifiée.")
         return redirect(reverse('gestion:categoryProfile', kwargs={'pk': category.pk}))
-    return render(request, "form.html", {"form": form, "form_title": "Modification d'une catégorie", "form_button": "Modifier", "form_button_icon": "pencil-alt"})
+    return render(request, "form.html", {"form": form, "form_title": "Modifier la catégorie", "form_button": "Enregistrer", "form_button_icon": "pencil-alt"})
 
 @active_required
 @login_required
@@ -1271,7 +1159,7 @@ def searchCategory(request):
     form = SearchCategoryForm(request.POST or None)
     if(form.is_valid()):
         return redirect(reverse('gestion:categoryProfile', kwargs={'pk': form.cleaned_data['category'].pk }))
-    return render(request, "form.html", {"form": form, "form_title":"Rechercher une catégorie", "form_button": "Rechercher", "form_button_icon": "search"})
+    return render(request, "form.html", {"form": form, "form_title": "Rechercher une catégorie", "form_button": "Afficher la catégorie", "form_button_icon": "search"})
 
 @active_required
 @login_required
@@ -1309,4 +1197,53 @@ def compute_price_view(request):
         form_p = "Le prix est " + str(ceil(100*price)/100) + " € (arrondi au centième) ou " + str(ceil(10*price)/10) + " € (arrondi au dixième)."
     else:
         form_p = ""
-    return render(request, "form.html", {"form": form, "form_title": "Calcul d'un prix", "form_button": "Calculer", "form_icon": "search_dollar", "form_p": form_p})
+    return render(request, "form.html", {"form": form, "form_title": "Calcul de prix", "form_button": "Calculer", "form_button_icon": "calculator", "form_p": form_p})
+
+
+@active_required
+@login_required
+@permission_required('gestion.view_consumptionhistory')
+def sales_stats(request):
+    """
+    Displays how many products were sold over a period (pie chart + tables), with filters. ``?export=csv`` downloads
+    the quantity of each product per time bucket.
+    """
+    today = timezone.localdate()
+    data = request.GET if "begin" in request.GET else {"begin": today, "end": today, "granularity": "auto", "include_menus": True}
+    form = SalesStatsForm(data)
+    stats, error = None, None
+    if form.is_valid():
+        try:
+            stats = compute_sales_stats(
+                form.cleaned_data["begin"], form.cleaned_data["end"], form.cleaned_data["granularity"],
+                products=form.cleaned_data["products"] or None, category=form.cleaned_data["category"],
+                payment_method=form.cleaned_data["payment_method"], include_menus=form.cleaned_data["include_menus"],
+            )
+        except StatsError as e:
+            error = str(e)
+    if stats is not None and request.GET.get("export") == "csv":
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="ventes_{}_{}.csv"'.format(form.cleaned_data["begin"], form.cleaned_data["end"])
+        response.write("\ufeff")  # BOM so that Excel reads UTF-8
+        writer = csv.writer(response, delimiter=";")
+        writer.writerow(["Période"] + [row["product"].name for row in stats["rows"]] + ["Total"])
+        for i, (start, _) in enumerate(stats["buckets"]):
+            writer.writerow([start.strftime("%Y-%m-%d %H:%M")] + [row["series"][i] for row in stats["rows"]] + [stats["totals"]["series"][i]])
+        return response
+    pie, periods = None, None
+    if stats is not None and stats["rows"]:
+        pie = pie_chart((row["product"].pk, row["product"].name, row["total"]) for row in stats["rows"])
+        periods = [{"label": label, "total": total} for (_, label), total in zip(stats["buckets"], stats["totals"]["series"])]
+    export_query = request.GET.copy() if "begin" in request.GET else QueryDict(mutable=True)
+    if "begin" not in request.GET:
+        export_query.update({"begin": today.isoformat(), "end": today.isoformat(), "granularity": "auto", "include_menus": "on"})
+    export_query["export"] = "csv"
+    return render(request, "gestion/sales_stats.html", {
+        "form": form,
+        "stats": stats,
+        "error": error,
+        "pie": pie,
+        "periods": periods,
+        "export_query": export_query.urlencode(),
+        "today": today,
+    })

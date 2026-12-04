@@ -1,33 +1,23 @@
 {% extends 'base.html' %}
 {% block entete %}Wall of fame{% endblock %}
-{% block navbar %}
-<ul>
-	<li><a href="#first">{% if user.profile.debit >= 1000%}Félicitations{% else %}Tu n'as rien à faire ici{% endif %}</a></li>
-</ul>
-{% endblock %}
 {% block content %}
-<section id="first" class="main">
-	<header class="major">
-		<h2>{% if user.profile.debit >= 1000%}Félicitations{% else %}Tu n'as rien à faire ici{% endif %}</h2>
-	</header>
-	<section>
-		{% if user.profile.debit >= 1000%}
-			{% if other_famous.count == 1 %}
-				Tu es seul mais tu peux te féliciter toi même.
-			{% else %}
-				Bravo à {{user.username}} pour son entrée dans le club 1000 boules (aussi appelé club des gros sacs), actuellement composé de : 
-				<ul>
-					{% for famous_user in other_famous %}
-						{% if famous_user.user != user %}
-							<li>{{famous_user.user.username}}</li>
-						{% endif %}
-					{% endfor %}
-				</ul>
-				Il est des nôôôôôôôtreees...
-			{% endif %}
-		{% else %}
-			Tu n'as rien à faire ici.
-		{% endif %}
-	</section>
+<section class="card card--highlight" style="text-align:center; padding:2rem 1.25rem">
+	{% if user.profile.debit >= 1000 %}
+	<div style="font-size:3rem">🏆</div>
+	<h1>Félicitations {{ user.username }} !</h1>
+	<p class="muted">Bienvenue dans le club des 1000 balles (aussi appelé club des gros sacs).</p>
+	{% if other_famous.count > 1 %}
+	<p>Tu rejoins :</p>
+	<div class="chips" style="justify-content:center; margin-bottom:1rem">
+		{% for famous_user in other_famous %}{% if famous_user.user != user %}<span class="badge badge-brand">{{ famous_user.user.username }}</span>{% endif %}{% endfor %}
+	</div>
+	<p style="margin:0">Il est des nôôôôôtres…</p>
+	{% else %}
+	<p style="margin:0">Tu es le premier membre du club : félicite-toi toi-même !</p>
+	{% endif %}
+	{% else %}
+	<h1>Tu n'as rien à faire ici.</h1>
+	{% endif %}
+	{% if perms.gestion.add_consumptionhistory %}<p style="margin-top:1.5rem"><a class="btn btn-primary" href="{% url 'gestion:manage' %}">Retour à la caisse</a></p>{% endif %}
 </section>
 {% endblock %}

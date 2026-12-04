@@ -19,7 +19,7 @@ from django.utils import timezone
 
 from gestion.models import (
     Category, Consumption, ConsumptionHistory, Keg, KegHistory, Menu, MenuHistory,
-    Pinte, Product, Refund, Reload,
+    Product, Refund, Reload,
 )
 from preferences.models import (
     Cotisation, GeneralPreferences, Improvement, PaymentMethod, PriceProfile,
@@ -53,13 +53,12 @@ BARMAN_PERMS = [
     "gestion.delete_consumptionhistory", "gestion.delete_menuhistory", "gestion.delete_reload",
     "gestion.view_product", "gestion.view_keg", "gestion.view_menu", "gestion.view_category",
     "gestion.open_keg", "gestion.close_keg", "gestion.view_keghistory",
-    "gestion.add_pinte", "gestion.change_pinte", "gestion.view_pinte",
     "auth.view_user", "auth.add_user",
     "users.add_cotisationhistory", "users.add_whitelisthistory",
     "preferences.view_cotisation",
 ]
 BUREAU_EXTRA_PERMS = [
-    "gestion.add_product", "gestion.change_product", "gestion.add_keg", "gestion.change_keg",
+    "gestion.add_product", "gestion.change_product", "gestion.view_consumptionhistory", "gestion.add_keg", "gestion.change_keg",
     "gestion.add_menu", "gestion.change_menu", "gestion.add_category", "gestion.change_category",
     "auth.change_user", "auth.view_group", "auth.add_group", "auth.change_group",
     "users.delete_cotisationhistory", "users.add_banishmenthistory", "users.can_generate_invoices",
@@ -104,7 +103,6 @@ class Command(BaseCommand):
             self.seed_catalog()
             self.seed_users(options["users"])
             self.seed_history()
-            self.seed_pintes()
             self.seed_improvements()
 
         self.stdout.write(self.style.SUCCESS("Base de démo prête. Comptes de test :"))
@@ -124,8 +122,6 @@ class Command(BaseCommand):
             treasurer="Bérénice Bureau",
             secretary="Bob Barman",
             phoenixTM_responsible="Phénix Responsable",
-            use_pinte_monitoring=True,
-            lost_pintes_allowed=3,
             floating_buttons=False,
             home_text="Environnement de démonstration local de CoopeV3.",
             automatic_logout_time=0,
@@ -172,6 +168,8 @@ class Command(BaseCommand):
         self.food = [
             self.product("Croque-monsieur", "1.50", food, adherentRequired=False, needQuantityButton=True),
             self.product("Chips", "0.80", food, adherentRequired=False, needQuantityButton=True),
+            self.product("Pain au chocolat", "0.80", food, adherentRequired=False, needQuantityButton=True),
+            self.product("Croissant", "0.70", food, adherentRequired=False, needQuantityButton=True),
             self.product("Bonbons", "0.10", food, adherentRequired=False, needQuantityButton=True, showingMultiplier=10),
         ]
 
@@ -212,7 +210,6 @@ class Command(BaseCommand):
         )
         CotisationHistory.objects.filter(pk=ch.pk).update(paymentDate=start)
         user.profile.cotisationEnd = end
-        user.profile.direct_debit += cotisation.amount
         user.save()
 
     def seed_users(self, nb_random):
@@ -300,8 +297,6 @@ class Command(BaseCommand):
         user.profile.alcohol += Decimal(quantity * float(product.deg) * product.volume * 0.79 / 10 / 1000)
         if pm.affect_balance:
             user.profile.debit += amount
-        else:
-            user.profile.direct_debit += amount
         user.save()
 
     def seed_history(self):
@@ -326,8 +321,6 @@ class Command(BaseCommand):
             self.consume(star, random.choice(self.bottles + [self.kegs[0].pinte]), 5, self.pm_account, barman, self.at(random.randint(0, 180)))
         mh = MenuHistory.objects.create(customer=star, quantity=1, paymentMethod=self.pm_cash, menu=self.menus[0],
                                         amount=self.menus[0].amount, coopeman=barman)
-        star.profile.direct_debit += mh.amount
-        star.save()
         Refund.objects.create(customer=star, amount=Decimal("5"), coopeman=admin)
         star.profile.credit -= Decimal("5")
         star.save()
@@ -335,11 +328,6 @@ class Command(BaseCommand):
         for product in Product.objects.filter(use_stocks=True):
             product.stock = 2 if product.name == "Orval" else random.randint(20, 60)
             product.save()
-
-    def seed_pintes(self):
-        for i in range(30):
-            owner = random.choice(self.members) if i < 6 else None
-            Pinte.objects.create(current_owner=owner, previous_owner=owner)
 
     def seed_improvements(self):
         Improvement.objects.create(title="Le bouton annuler ne marche pas", mode=Improvement.BUG,
