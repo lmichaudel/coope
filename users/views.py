@@ -1,9 +1,11 @@
+from django.views.decorators.http import require_POST
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.contrib.auth.models import User, Group, Permission
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.tokens import default_token_generator
-from django.utils.http import urlsafe_base64_encode
+from django.utils.http import urlsafe_base64_encode, url_has_allowed_host_and_scheme
+from django.db.models import ProtectedError
 from django.contrib import messages
 from django.db.models import Q
 from django.http import HttpResponse, HttpResponseRedirect
@@ -19,7 +21,7 @@ from django.contrib.sites.shortcuts import get_current_site
 from django.utils.encoding import force_bytes
 from django.db.models import Sum
 
-import simplejson as json
+import json
 from datetime import datetime, timedelta
 from dal import autocomplete
 import csv
@@ -27,13 +29,12 @@ import os
 
 
 from django_tex.views import render_to_pdf
-from coopeV3.acl import admin_required, superuser_required, self_or_has_perm, active_required
+from coopeV3.acl import admin_required, superuser_required, self_or_has_perm, active_required, AutocompleteAccessMixin
 from .models import CotisationHistory, WhiteListHistory, School, BanishmentHistory
 from .forms import CreateUserForm, LoginForm, CreateGroupForm, EditGroupForm, SelectUserForm, GroupsEditForm, EditPasswordForm, addCotisationHistoryForm, addCotisationHistoryForm, addWhiteListHistoryForm, SelectNonAdminUserForm, SelectNonSuperUserForm, SchoolForm, ExportForm, addBanishmentHistoryForm
 from gestion.models import Reload, Consumption, ConsumptionHistory, MenuHistory
 from preferences.models import GeneralPreferences
 
-@active_required
 def loginView(request):
     """
     Displays the :class:`users.forms.LoginForm`.
@@ -44,6 +45,9 @@ def loginView(request):
         if user is not None:
             login(request, user)
             messages.success(request, "Vous êtes à présent connecté sous le compte " + str(user))
+            next_url = request.POST.get('next') or request.GET.get('next')
+            if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+                return redirect(next_url)
             return redirect(reverse('home'))
         else:
             messages.error(request, "Nom d'utilisateur et/ou mot de passe invalide")
@@ -69,6 +73,9 @@ def index(request):
     export_form = ExportForm(request.POST or None)
     return render(request, "users/index.html", {"export_form": export_form})
 
+@active_required
+@login_required
+@permission_required('auth.view_user')
 def export_csv(request):
     """
     Displays a :class:`users.forms.ExportForm` to export csv files of users.
@@ -108,8 +115,7 @@ def export_csv(request):
             row = [user.pk]
             for field in fields:
                 r = getattr(user.profile, field, None)
-                if r is not None:
-                    row.append(str(r))
+                row.append("" if r is None else str(r))
             writer.writerow(row)
         return response
     else:
@@ -180,12 +186,11 @@ def createUser(request):
         user.save()
         user.profile.school = form.cleaned_data['school']
         user.save()
-        uid = urlsafe_base64_encode(force_bytes(user.pk)).decode('UTF-8')
-        print(uid)
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
         token = default_token_generator.make_token(user)
         plaintext = get_template('users/welcome_email.txt')
         htmly = get_template('users/welcome_email.html')
-        context = {'user': user, 'uid': uid, 'token': token, 'protocol': "http", 'domain': get_current_site(request).name}
+        context = {'user': user, 'uid': uid, 'token': token, 'protocol': request.scheme, 'domain': request.get_host()}
         text_content = plaintext.render(context)
         html_content = htmly.render(context)
         email = EmailMultiAlternatives(
@@ -246,7 +251,6 @@ def editGroups(request, pk):
 
 @active_required
 @login_required
-@permission_required('auth.change_user')
 def editPassword(request, pk):
     """
     Displays a :class:`users.form.EditPasswordForm` to edit the password of a user (:class:`django.contrib.auth.models.User`).
@@ -294,7 +298,7 @@ def getUser(request, pk):
         The primary key of the user to get infos.
     """
     user = get_object_or_404(User, pk=pk)
-    data = json.dumps({"username": user.username, "balance": user.profile.balance, "is_adherent": user.profile.is_adherent})
+    data = json.dumps({"username": user.username, "balance": user.profile.balance, "is_adherent": user.profile.is_adherent}, default=float)
     return HttpResponse(data, content_type='application/json')
 
 @active_required
@@ -336,6 +340,7 @@ def all_menus(request, pk, page):
     menus = paginator.get_page(page)
     return render(request, "users/all_menus.html", {"menus": menus, "user":user})
     
+@require_POST
 @active_required
 @login_required
 @permission_required('auth.change_user')
@@ -361,7 +366,7 @@ def gen_user_infos(request, pk):
     """
     user = get_object_or_404(User, pk=pk)
     cotisations = CotisationHistory.objects.filter(user=user).order_by('-paymentDate')
-    now = datetime.now()
+    now = timezone.now()
     path = os.path.join(settings.BASE_DIR, "templates/coope.png")
     return render_to_pdf(request, 'users/bulletin.tex', {"user": user, "now": now, "cotisations": cotisations, "path":path}, filename="bulletin_" + user.first_name + "_" + user.last_name + ".pdf")
 
@@ -420,6 +425,7 @@ def editGroup(request, pk):
         return redirect(reverse('users:groupProfile', kwargs={'pk': group.pk}))
     return render(request, "form.html", {"form_entete": "Gestion des utilisateurs", "form": form, "form_title": "Modification du groupe de droit " + group.name, "form_button": "Modifier le groupe de droit", "form_button_icon": "pencil-alt", "extra_css":extra_css})
 
+@require_POST
 @active_required
 @login_required
 @permission_required('auth.delete_group')
@@ -440,6 +446,7 @@ def deleteGroup(request, pk):
         messages.error(request, "Impossible de supprimer le groupe " + group.name + " : il y a encore des utilisateurs")
         return redirect(reverse('users:groupProfile', kwargs={'pk': group.pk}))
 
+@require_POST
 @active_required
 @login_required
 @permission_required('auth.change_group')
@@ -456,6 +463,7 @@ def removeRight(request, groupPk, permissionPk):
         messages.error(request, "Impossible de retirer la permission " + perm.codename + " du groupe " + group.name)
     return redirect(reverse('users:groupProfile', kwargs={'pk': groupPk}) + "#second")
 
+@require_POST
 @active_required
 @login_required
 @permission_required('auth.change_user')
@@ -500,6 +508,7 @@ def addAdmin(request):
         return redirect(reverse('users:adminsIndex'))
     return render(request, "form.html", {"form": form, "form_title": "Ajout d'un admin", "form_button": "Ajouter l'utilisateur aux admins", "form_button_icon": "user-plus"})
 
+@require_POST
 @active_required
 @login_required
 @admin_required
@@ -547,13 +556,14 @@ def addSuperuser(request):
     form = SelectNonSuperUserForm(request.POST or None)
     if form.is_valid():
         user = form.cleaned_data['user']
-        user.is_admin = True
+        user.is_staff = True
         user.is_superuser = True
         user.save()
         messages.success(request, "L'utilisateur " + user.username + " a bien été rajouté aux superusers")
         return redirect(reverse('users:superusersIndex'))
     return render(request, "form.html", {"form_entete": "Gestion des superusers", "form": form, "form_title": "Ajout d'un superuser", "form_button":"Ajouter l'utilisateur aux superusers", "form_button_icon": "user-plus"})
 
+@require_POST
 @active_required
 @login_required
 @superuser_required
@@ -595,6 +605,8 @@ def addCotisationHistory(request, pk):
             else:
                 messages.error(request, "Solde insuffisant")
                 return redirect(reverse('users:profile',kwargs={'pk':user.pk}))
+        else:
+            user.profile.direct_debit += cotisation.cotisation.amount
         cotisation.user = user
         cotisation.coopeman = request.user
         cotisation.amount = cotisation.cotisation.amount
@@ -603,7 +615,7 @@ def addCotisationHistory(request, pk):
         if(user.profile.cotisationEnd and user.profile.cotisationEnd > timezone.now()):
             cotisation.endDate = user.profile.cotisationEnd + timedelta(days=cotisation.cotisation.duration)
         else:
-            cotisation.endDate = datetime.now() + timedelta(days=cotisation.cotisation.duration)
+            cotisation.endDate = timezone.now() + timedelta(days=cotisation.cotisation.duration)
         user.profile.cotisationEnd = cotisation.endDate
         user.save()
         cotisation.save()
@@ -611,6 +623,7 @@ def addCotisationHistory(request, pk):
         return redirect(reverse('users:profile',kwargs={'pk':user.pk}))
     return render(request, "form.html",{"form": form, "form_title": "Ajout d'une cotisation pour l'utilisateur " + str(user), "form_button": "Ajouter", "form_button_icon": "plus-square"})
 
+@require_POST
 @active_required
 @login_required
 @permission_required('users.delete_cotisationhistory')
@@ -623,13 +636,16 @@ def deleteCotisationHistory(request, pk):
     """
     cotisationHistory = get_object_or_404(CotisationHistory, pk=pk)
     user = cotisationHistory.user
-    user.profile.cotisationEnd = user.profile.cotisationEnd - timedelta(days=cotisationHistory.duration)
+    if user.profile.cotisationEnd:
+        user.profile.cotisationEnd = user.profile.cotisationEnd - timedelta(days=cotisationHistory.duration)
     if(cotisationHistory.paymentMethod.affect_balance):
-        user.profile.debit -= cotisationHistory.cotisation.amount
+        user.profile.debit -= cotisationHistory.amount
+    else:
+        user.profile.direct_debit -= cotisationHistory.amount
     user.save()
     cotisationHistory.delete()
     messages.success(request, "La cotisation a bien été supprimée")
-    return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
+    return HttpResponseRedirect(request.META.get('HTTP_REFERER') or reverse('users:profile', kwargs={'pk': user.pk}))
 
 ########## Whitelist ##########
 
@@ -646,10 +662,10 @@ def addWhiteListHistory(request, pk):
         whiteList = form.save(commit=False)
         whiteList.user = user
         whiteList.coopeman = request.user
-        if(user.profile.cotisationEnd):
+        if user.profile.cotisationEnd and user.profile.cotisationEnd > timezone.now():
             whiteList.endDate = user.profile.cotisationEnd + timedelta(days=whiteList.duration)
         else:
-            whiteList.endDate = datetime.now() + timedelta(days=whiteList.duration)
+            whiteList.endDate = timezone.now() + timedelta(days=whiteList.duration)
         user.profile.cotisationEnd = whiteList.endDate
         user.save()
         whiteList.save()
@@ -719,8 +735,9 @@ def editSchool(request, pk):
         form.save()
         messages.success(request, "L'école a bien été modifiée")
         return redirect(reverse('users:schoolsIndex'))
-    return render(request, "form.html", {"form": form, "form_title": "Modification de l'école " + str(school), "form_button": "Modifier", "form_button": "pencil-alt"})
+    return render(request, "form.html", {"form": form, "form_title": "Modification de l'école " + str(school), "form_button": "Modifier", "form_button_icon": "pencil-alt"})
 
+@require_POST
 @active_required
 @login_required
 @permission_required('users.delete_school')
@@ -733,59 +750,67 @@ def deleteSchool(request, pk):
     """
     school = get_object_or_404(School, pk=pk)
     message = "L'école " + str(school) + " a bien été supprimée"
-    school.delete()
-    messages.success(request, message)
+    try:
+        school.delete()
+        messages.success(request, message)
+    except ProtectedError:
+        messages.error(request, "Impossible de supprimer l'école " + str(school) + " : elle est utilisée par des utilisateurs")
     return redirect(reverse('users:schoolsIndex'))
 
 ########## Autocomplete searchs ##########
 
-class AllUsersAutocomplete(autocomplete.Select2QuerySetView):
+class AllUsersAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
     """
     Autcomplete for all users (:class:`django.contrib.auth.models.User`).
     """
+    permissions = ('auth.view_user',)
     def get_queryset(self):
         qs = User.objects.all()
         if self.q:
             qs = qs.filter(Q(username__icontains=self.q) | Q(first_name__icontains=self.q) | Q(last_name__icontains=self.q))
         return qs
 
-class ActiveUsersAutocomplete(autocomplete.Select2QuerySetView):
+class ActiveUsersAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
     """
     Autocomplete for active users (:class:`django.contrib.auth.models.User`).
     """
+    permissions = ('auth.view_user', 'gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.add_refund')
     def get_queryset(self):
         qs = User.objects.filter(is_active=True)
         if self.q:
             qs = qs.filter(Q(username__icontains=self.q) | Q(first_name__icontains=self.q) | Q(last_name__icontains=self.q))
         return qs
 
-class AdherentAutocomplete(autocomplete.Select2QuerySetView):
+class AdherentAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
     """
     Autocomplete for adherents (:class:`django.contrib.auth.models.User`).
     """
+    permissions = ('auth.view_user',)
     def get_queryset(self):
         qs = User.objects.all()
-        pks = [x.pk for x in qs if x.is_adherent]
+        pks = [x.pk for x in qs if x.profile.is_adherent]
         qs = User.objects.filter(pk__in=pks)
         if self.q:
             qs = qs.filter(Q(username__icontains=self.q) | Q(first_name__icontains=self.q) | Q(last_name__icontains=self.q))
         return qs
 
 
-class NonSuperUserAutocomplete(autocomplete.Select2QuerySetView):
+class NonSuperUserAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
     """
     Autocomplete for non-superuser users (:class:`django.contrib.auth.models.User`).
     """
+    superuser_required = True
     def get_queryset(self):
         qs = User.objects.filter(is_superuser=False)
         if self.q:
             qs = qs.filter(Q(username__icontains=self.q) | Q(first_name__icontains=self.q) | Q(last_name__icontains=self.q))
         return qs
 
-class NonAdminUserAutocomplete(autocomplete.Select2QuerySetView):
+class NonAdminUserAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
     """
     Autocomplete for non-admin users (:class:`django.contrib.auth.models.User`).
     """
+    staff_required = True
     def get_queryset(self):
         qs = User.objects.filter(is_staff=False)
         if self.q:

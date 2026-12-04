@@ -35,7 +35,7 @@
 					<td>{{ pp.c }}</td>
 					<td>{{ pp.alpha }}</td>
 					<td><i class="fa fa-{{ pp.use_for_draft | yesno:'check,times'}}"></i></td>
-					<td>{% if perms.preferences.change_priceprofile %}<a class="button small" href="{% url 'preferences:editPriceProfile' pp.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a> {% endif %}{% if perms.preferences.delete_priceprofile %}<a class="button small" href="{% url 'preferences:deletePriceProfile' pp.pk %}"><i class="fa fa-trash"></i> Supprimer</a>{% endif %}</td>
+					<td>{% if perms.preferences.change_priceprofile %}<a class="button small" href="{% url 'preferences:editPriceProfile' pp.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a> {% endif %}{% if perms.preferences.delete_priceprofile %}<form method="post" action="{% url 'preferences:deletePriceProfile' pp.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
 				</tr>
 				{% endfor %}
 			</tbody>

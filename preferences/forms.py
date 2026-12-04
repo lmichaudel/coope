@@ -13,7 +13,8 @@ class CotisationForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        if cleaned_data.get("amount_ptm") > cleaned_data.get("amount"):
+        amount, amount_ptm = cleaned_data.get("amount"), cleaned_data.get("amount_ptm")
+        if amount is not None and amount_ptm is not None and amount_ptm > amount:
             raise ValidationError("La quantité d'argent donnée au club doit être inférieure à\
                 la quantité d'argent totale")
 

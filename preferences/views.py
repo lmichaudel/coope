@@ -1,5 +1,6 @@
-import simplejson as json
+import json
 
+from django.views.decorators.http import require_POST
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.urls import reverse
@@ -8,6 +9,7 @@ from django.http import HttpResponse
 from django.forms.models import model_to_dict
 from django.http import Http404
 from django.core.mail import mail_admins
+from django.db.models import ProtectedError
 
 from coopeV3.acl import active_required
 
@@ -73,6 +75,7 @@ def editCotisation(request, pk):
         return redirect(reverse('preferences:cotisationsIndex'))
     return render(request, "form.html", {"form": form, "form_title": "Modification d'une cotisation", "form_button": "Modifier", "form_button_icon": "pencil-alt"})
 
+@require_POST
 @active_required
 @login_required
 @permission_required('preferences.delete_cotisation')
@@ -85,8 +88,11 @@ def deleteCotisation(request, pk):
     """
     cotisation = get_object_or_404(Cotisation, pk=pk)
     message = "La cotisation (" + str(cotisation.duration) + " jours, " + str(cotisation.amount) + "€) a bien été supprimée"
-    cotisation.delete()
-    messages.success(request, message)
+    try:
+        cotisation.delete()
+        messages.success(request, message)
+    except ProtectedError:
+        messages.error(request, "Impossible de supprimer la cotisation : elle a déjà été utilisée")
     return redirect(reverse('preferences:cotisationsIndex'))
 
 @active_required
@@ -100,7 +106,7 @@ def get_cotisation(request, pk):
         The primary key of the requested :class:`~preferences.models.Cotisation`.    
     """
     cotisation = get_object_or_404(Cotisation, pk=pk)
-    data = json.dumps({"pk": cotisation.pk, "duration": cotisation.duration, "amount" : cotisation.amount, "needQuantityButton": False})
+    data = json.dumps({"pk": cotisation.pk, "duration": cotisation.duration, "amount" : cotisation.amount, "needQuantityButton": False}, default=float)
     return HttpResponse(data, content_type='application/json')
 
 ########## Payment Methods ##########
@@ -147,6 +153,7 @@ def editPaymentMethod(request, pk):
         return redirect(reverse('preferences:paymentMethodsIndex'))
     return render(request, "form.html", {"form": form, "form_title": "Modification d'un moyen de paiement", "form_button": "Modifier", "form_button_icon": "pencil-alt"})
 
+@require_POST
 @active_required
 @login_required
 @permission_required('preferences.delete_paymentmethod')
@@ -159,8 +166,11 @@ def deletePaymentMethod(request,pk):
     """
     paymentMethod = get_object_or_404(PaymentMethod, pk=pk)
     message = "Le moyen de paiement " + paymentMethod.name + " a bien été supprimé"
-    paymentMethod.delete()
-    messages.success(request, message)
+    try:
+        paymentMethod.delete()
+        messages.success(request, message)
+    except ProtectedError:
+        messages.error(request, "Impossible de supprimer le moyen de paiement : il a déjà été utilisé. Désactivez-le plutôt.")
     return redirect(reverse('preferences:paymentMethodsIndex'))
 
 ########## Active Site ##########
@@ -231,6 +241,7 @@ def edit_price_profile(request, pk):
         return redirect(reverse('preferences:priceProfilesIndex'))
     return render(request, "form.html", {"form": form, "form_title": "Modification d'un profil de prix", "form_button": "Modifier", "form_button_icon": "pencil-alt"})
 
+@require_POST
 @active_required
 @login_required
 @permission_required('preferences.delete_priceprofile')
@@ -292,6 +303,7 @@ def improvement_profile(request, pk):
     improvement.save()
     return render(request, "preferences/improvement_profile.html", {"improvement": improvement})
 
+@require_POST
 @active_required
 @login_required
 @permission_required('preferences.change_improvement')
@@ -305,6 +317,7 @@ def change_improvement_state(request, pk):
     messages.success(request, "L'état a bien été changé")
     return redirect(reverse('preferences:improvementsIndex'))
 
+@require_POST
 @active_required
 @login_required
 @permission_required('preferences.delete_improvement')

@@ -194,14 +194,10 @@ class Profile(models.Model):
         """
         Try to return the attribute and it doesn't exist, try to return the attribute of the associated user (:class:`django.contrib.auth.models.User`).
         """
-        try:
-            r = self.__getattribute__(name)
-        except AttributeError:
-            try:
-                r = super().__getattr__(name)
-            except AttributeError:
-                r = getattr(self.user, name)
-        return r
+        # Avoid infinite recursion on private attributes and while the instance is not fully loaded
+        if name.startswith('_') or name in ('user', 'user_id'):
+            raise AttributeError(name)
+        return getattr(self.user, name)
 
 
 @receiver(post_save, sender=User)

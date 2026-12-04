@@ -28,7 +28,7 @@
 					<td><a href="{% url 'users:profile' user.pk %}">{{user}}</a></td>
 					<td><a class="button small" href="{% url 'users:profile' user.pk %}"><i class="fa fa-user"></i> Profil</a></td>
 					{% if perms.auth.change_user %}
-					<td><a class="button small" href="{% url 'users:switchActivateUser' user.pk %}">{% if user.is_active %}<i class="fa fa-times-circle"></i> Désactiver{% else %}<i class="fa fa-check-circle"></i> Activer{% endif %}</a></td>
+					<td><form method="post" action="{% url 'users:switchActivateUser' user.pk %}" class="post-link">{% csrf_token %}<button type="submit" class="button small">{% if user.is_active %}<i class="fa fa-times-circle"></i> Désactiver{% else %}<i class="fa fa-check-circle"></i> Activer{% endif %}</button></form></td>
 					{% endif %}
 				</tr>
 				{% endfor %}

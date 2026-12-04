@@ -33,7 +33,7 @@
 						<td>{{c.amount}}</td>
 						<td>{{c.paymentMethod}}</td>
 						<td>{{c.date}}</td>
-						<td>{% if perms.gestion.delete_consumptionhistory %}<a href="{% url 'gestion:cancelConsumption' c.pk %}" class="button small">Annuler</a>{% endif %}</td>
+						<td>{% if perms.gestion.delete_consumptionhistory %}<form method="post" action="{% url 'gestion:cancelConsumption' c.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer l&#39;annulation ?&quot;)">{% csrf_token %}<button type="submit" class="button small">Annuler</button></form>{% endif %}</td>
 					</tr>
 					{%endfor%}
 				</tbody>

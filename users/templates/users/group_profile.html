@@ -26,7 +26,7 @@
 		{% endif %}
 		{% if perms.auth.delete_group %}
 		<div class="6u">
-			<a class="button" href="{% url 'users:deleteGroup' group.pk %}"><i class="fa fa-trash"></i> Supprimer</a>
+			<form method="post" action="{% url 'users:deleteGroup' group.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button"><i class="fa fa-trash"></i> Supprimer</button></form>
 		</div>
 		{% endif %}
 	</div>
@@ -49,7 +49,7 @@
 			<tr>
 				<td>{{perm.codename}}</td>
 				<td>{{perm.name}}</td>
-				<td><a class="button small" href="{% url 'users:removeRight' group.pk perm.pk %}"><i class="fa fa-minus-square"></i> Enlever le droit</a></td>
+				<td><form method="post" action="{% url 'users:removeRight' group.pk perm.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer le retrait ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-minus-square"></i> Enlever le droit</button></form></td>
 			</tr>
 			{% endfor %}
 			</tbody>
@@ -74,7 +74,7 @@
 				<tr>
 					<td><a href="{% url 'users:profile' user.pk %}">{{user}}</a></td>
 					<td><a class="button small" href="{% url 'users:profile' user.pk %}"><i class="fa fa-user"></i> Profil</a></td>
-					<td><a class="button small" href="{% url 'users:removeUser' group.pk user.pk %}"><i class="fa fa-minus-square"></i> Retirer</a></td>
+					<td><form method="post" action="{% url 'users:removeUser' group.pk user.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer le retrait ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-minus-square"></i> Retirer</button></form></td>
 				</tr>
 				{% endfor %}
 			</tbody>

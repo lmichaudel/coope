@@ -95,7 +95,7 @@
                         <td>{{product.stock}}</td>
                         <td>{{product.volume}} cl</td>
                         <td>{{product.deg}}</td>
-                        <td>{% if perms.gestion.change_product %}<a class="button small" href="{% url 'gestion:switchActivate' product.pk %}"><i class="fa fa-check-circle"></i> {{product.is_active|yesno:"Désa,A"}}ctiver</a> <a class="button small" href="{% url 'gestion:editProduct' product.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a>{% endif %}</td>
+                        <td>{% if perms.gestion.change_product %}<form method="post" action="{% url 'gestion:switchActivate' product.pk %}" class="post-link">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-check-circle"></i> {{product.is_active|yesno:"Désa,A"}}ctiver</button></form> <a class="button small" href="{% url 'gestion:editProduct' product.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a>{% endif %}</td>
 					</tr>
 					{%endfor%}
 				</tbody>
@@ -134,7 +134,7 @@
 			<td>{{consumption.customer}}</td>
                         <td>{{consumption.date}}</td>
 			<td>{{consumption.payment_method}}</td>
-			<td>{% if perms.gestion.delete_consumptionhistory %}<a href="{% url 'gestion:cancelConsumption' consumption.pk %}" class="button small"><i class="fa fa-times"></i> Annuler</a>{% endif %}</td>
+			<td>{% if perms.gestion.delete_consumptionhistory %}<form method="post" action="{% url 'gestion:cancelConsumption' consumption.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer l&#39;annulation ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-times"></i> Annuler</button></form>{% endif %}</td>
 					</tr>
 					{%endfor%}
 				</tbody>
@@ -217,7 +217,7 @@
                         <td><i class="fa fa-{{menu.is_active|yesno:'check,times'}}"></i></td>
                         <td><i class="fa fa-{{menu.adherentRequired|yesno:'check,times'}}"></i></td>
                         <td>{{menu.articles.count}}</td>
-                        <td>{% if perms.gestion.change_menu %}<a class="button small" href="{% url 'gestion:switchActivateMenu' menu.pk %}"><i class="fa fa-check-circle"></i> {{menu_is_active|yesno:"Désa,A"}}ctiver</a> <a class="button small" href="{% url 'gestion:editMenu' menu.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a>{% endif %}</td>
+                        <td>{% if perms.gestion.change_menu %}<form method="post" action="{% url 'gestion:switchActivateMenu' menu.pk %}" class="post-link">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-check-circle"></i> {{menu.is_active|yesno:"Désa,A"}}ctiver</button></form> <a class="button small" href="{% url 'gestion:editMenu' menu.pk %}"><i class="fa fa-pencil-alt"></i> Modifier</a>{% endif %}</td>
 					</tr>
 					{%endfor%}
 				</tbody>

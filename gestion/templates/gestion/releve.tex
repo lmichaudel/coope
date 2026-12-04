@@ -10,13 +10,13 @@
 \usepackage[left=2cm,right=2cm,top=2cm,bottom=2cm]{geometry}
 \usepackage{tabularx}
 \usepackage{longtable}
-\usepackage{tabu}
+\usepackage{xltabular}
 \author{Généré par CoopeV3}
 \title{Relevé Coopé Technopôle Metz}
 \begin{document}
 \maketitle
 \section{Informations générales}
-\begin{longtabu}{|X|X|X|}
+\begin{xltabular}{\linewidth}{|X|X|X|}
 \hline
 \multicolumn{2}{|c|}{Généré le } & \textbf{ {{- now | date('d/m/Y H:i:s') -}} }\\
 \hline
@@ -27,29 +27,39 @@ Estimations & Espèces & \textbf{ {{- value_especes | latex_safe -}} \euro{}} \\
 \cline{2-3} & Lydia & \textbf{ {{- value_lydia | latex_safe -}} \euro{}} \\
 \cline{2-3} & Chèques & \textbf{ {{- value_cheque | latex_safe -}} \euro{}} \\
 \hline
-\end{longtabu}
+\end{xltabular}
 \section{Transactions}
-\begin{longtabu}{|c|X|X|X|X|X|}
+\begin{xltabular}{\linewidth}{|c|X|X|X|X|X|}
 \hline
 \# & Date & Client & Montant & Moyen de paiement & Produit (Qté) \\ 
 \hline 
 {% for consumption in consumptions %}
-{{consumption.pk}} & {{consumption.date | date('d/m/Y H:i:s')}} & {{consumption.customer.first_name|latex_safe}} {{consumption.customer.last_name|latex_safe}} & {{consumption.amount}} \euro{} & {{consumption.paymentMethod}} & {{consumption.product}} (x{{consumption.quantity}})\\ 
+{{consumption.pk}} & {{consumption.date | date('d/m/Y H:i:s')}} & {{consumption.customer.first_name|latex_safe}} {{consumption.customer.last_name|latex_safe}} & {{consumption.amount}} \euro{} & {{consumption.paymentMethod|latex_safe}} & {{consumption.product|latex_safe}} (x{{consumption.quantity}})\\ 
 \hline
 {% endfor %}
-\end{longtabu}
+\end{xltabular}
+\section{Menus}
+\begin{xltabular}{\linewidth}{|c|X|X|X|X|X|}
+\hline
+\# & Date & Client & Montant & Moyen de paiement & Menu (Qté) \\
+\hline
+{% for menu in menus %}
+{{menu.pk}} & {{menu.date | date('d/m/Y H:i:s')}} & {{menu.customer.first_name|latex_safe}} {{menu.customer.last_name|latex_safe}} & {{menu.amount}} \euro{} & {{menu.paymentMethod|latex_safe}} & {{menu.menu|latex_safe}} (x{{menu.quantity}})\\
+\hline
+{% endfor %}
+\end{xltabular}
 \section{Rechargements}
-\begin{longtabu}{|c|X|X|X|X|}
+\begin{xltabular}{\linewidth}{|c|X|X|X|X|}
 \hline 
 \# & Date & Client & Montant & Moyen de paiement \\ 
 \hline 
 {% for reload in reloads %}
-{{reload.pk}} & {{ reload.date | date('d/m/Y H:i:s')}} & {{reload.customer.first_name | latex_safe}} {{reload.customer.last_name | latex_safe}} & {{ reload.amount }} \euro{} & {{reload.PaymentMethod}} \\ 
+{{reload.pk}} & {{ reload.date | date('d/m/Y H:i:s')}} & {{reload.customer.first_name | latex_safe}} {{reload.customer.last_name | latex_safe}} & {{ reload.amount }} \euro{} & {{reload.PaymentMethod|latex_safe}} \\ 
 \hline
 {% endfor %}
-\end{longtabu}
+\end{xltabular}
 \section{Remboursement}
-\begin{longtabu}{|c|X|X|X|}
+\begin{xltabular}{\linewidth}{|c|X|X|X|}
 \hline 
 \# & Date & Client & Montant\\ 
 \hline
@@ -57,15 +67,15 @@ Estimations & Espèces & \textbf{ {{- value_especes | latex_safe -}} \euro{}} \\
 {{refund.pk}} & {{ refund.date | date('d/m/Y H:i:s')}} & {{refund.customer.first_name|latex_safe}} {{refund.customer.last_name|latex_safe}} & {{ refund.amount }} \euro{}\\ 
 \hline
 {% endfor %}
-\end{longtabu} 
+\end{xltabular} 
 \section{Cotisations}
-\begin{longtabu}{|c|X|X|X|X|X|}
+\begin{xltabular}{\linewidth}{|c|X|X|X|X|X|}
 \hline 
 \# & Date & Client & Montant & Durée & Moyen de paiement \\ 
 \hline
 {% for cot in cotisations %}
-{{cot.pk}} & {{ cot.paymentDate | date('d/m/Y H:i:s')}} & {{cot.user.first_name|latex_safe}} {{cot.user.last_name|latex_safe}}  & {{cot.amount}} \euro{} & {{cot.duration}} jours & {{cot.paymentMethod}} \\ 
+{{cot.pk}} & {{ cot.paymentDate | date('d/m/Y H:i:s')}} & {{cot.user.first_name|latex_safe}} {{cot.user.last_name|latex_safe}}  & {{cot.amount}} \euro{} & {{cot.duration}} jours & {{cot.paymentMethod|latex_safe}} \\ 
 \hline
 {% endfor %}
-\end{longtabu} 
+\end{xltabular} 
 \end{document}

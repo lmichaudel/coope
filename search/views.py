@@ -20,7 +20,7 @@ def search(request):
     else:
         users = User.objects.none()
         products = Product.objects.none()
-        lats_consumptions = ConsumptionHistory.objects.none()
+        last_consumptions = ConsumptionHistory.objects.none()
         kegs = Keg.objects.none()
         menus = Menu.objects.none()
         groups = Group.objects.none()

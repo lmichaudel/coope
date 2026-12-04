@@ -1,24 +1,25 @@
+from django.views.decorators.http import require_POST
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.urls import reverse
 from django.http import HttpResponse, Http404
 from django.contrib.auth.models import User, Group
-from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.decorators import login_required, permission_required
 from django.utils import timezone
 from django.http import HttpResponseRedirect
 from django.db import transaction
 from django.conf import settings
+from django.db.models import Q
 
 from datetime import datetime, timedelta
 
 from django_tex.views import render_to_pdf
-from coopeV3.acl import active_required, acl_or, admin_required
+from coopeV3.acl import active_required, acl_or, admin_required, AutocompleteAccessMixin
 from coopeV3.utils import compute_price
 
-import simplejson as json
+import json
 from dal import autocomplete
-from decimal import *
+from decimal import Decimal, InvalidOperation
 import os
 from math import floor, ceil
 
@@ -57,14 +58,151 @@ def manage(request):
         "gestion_form": gestion_form,
         "reload_form": reload_form,
         "refund_form": refund_form,
+        "forms_media": gestion_form.media + reload_form.media + refund_form.media,
         "bieresPression": bieresPression,
         "categories": categories,
+        "menus": menus,
         "pay_buttons": pay_buttons,
         "floating_buttons": floating_buttons,
         "cotisations": cotisations
         })
 
-@csrf_exempt
+class OrderError(Exception):
+    """
+    Business error raised while processing an order. Its message is displayed to the coopeman.
+    """
+
+
+DRAFT_KEG_FIELDS = {
+    Product.DRAFT_PINTE: ("pinte", Decimal("0.5")),
+    Product.DRAFT_DEMI: ("demi", Decimal("0.25")),
+    Product.DRAFT_GALOPIN: ("galopin", Decimal("0.125")),
+}
+"""
+For each draft category: the :class:`~gestion.models.Keg` field pointing to the product and the volume (in liters) of one unit.
+"""
+
+
+def alcohol_quantity(product, quantity):
+    """
+    Return the quantity of alcohol (as stored in :attr:`users.models.Profile.alcohol`) contained in ``quantity`` ``product``.
+    """
+    return Decimal(quantity * float(product.deg) * product.volume * 0.79 / 10 / 1000).quantize(Decimal("0.01"))
+
+
+def add_to_keg_history(product, quantity, amount):
+    """
+    Add ``quantity`` units of the draft ``product`` (and ``amount`` euros) to the current
+    :class:`~gestion.models.KegHistory` of its active :class:`~gestion.models.Keg`. Does nothing for non draft products.
+    """
+    if product.draft_category not in DRAFT_KEG_FIELDS:
+        return
+    field, liters = DRAFT_KEG_FIELDS[product.draft_category]
+    keg = Keg.objects.filter(is_active=True, **{field: product}).first()
+    kegHistory = KegHistory.objects.filter(keg=keg, isCurrentKegHistory=True).first() if keg else None
+    if kegHistory is None:
+        raise OrderError("Fût non actif (" + product.name + ")")
+    kegHistory.quantitySold += liters * quantity
+    kegHistory.amountSold += amount
+    kegHistory.save()
+
+
+def remove_from_keg_history(product, quantity, amount, date):
+    """
+    Remove ``quantity`` units of the draft ``product`` (and ``amount`` euros) from the
+    :class:`~gestion.models.KegHistory` that was open at ``date`` (when the sale was made).
+    Does nothing for non draft products or if no keg history matches.
+    """
+    if product.draft_category not in DRAFT_KEG_FIELDS:
+        return
+    field, liters = DRAFT_KEG_FIELDS[product.draft_category]
+    histories = KegHistory.objects.filter(keg__in=Keg.objects.filter(**{field: product}))
+    kegHistory = (
+        histories.filter(openingDate__lte=date).filter(Q(closingDate__isnull=True) | Q(closingDate__gte=date)).order_by('-openingDate').first()
+        or histories.filter(isCurrentKegHistory=True).first()
+        or histories.order_by('-openingDate').first()
+    )
+    if kegHistory is None:
+        return
+    kegHistory.quantitySold -= liters * quantity
+    kegHistory.amountSold -= amount
+    kegHistory.save()
+
+
+def take_from_stock(product, quantity):
+    """
+    Decrease the stock of ``product`` if it uses stocks.
+    """
+    if product.use_stocks:
+        if product.stock < quantity:
+            raise OrderError("Le stock du produit " + product.name + " n'autorise pas l'opération")
+        product.stock -= quantity
+        product.save()
+
+
+def put_back_in_stock(product, quantity):
+    """
+    Increase the stock of ``product`` if it uses stocks.
+    """
+    if product.use_stocks:
+        product.stock += quantity
+        product.save()
+
+
+def charge(user, paymentMethod, amount):
+    """
+    Charge ``amount`` to ``user``: on the account balance if ``paymentMethod`` affects the balance, else as a direct debit.
+    """
+    if paymentMethod.affect_balance:
+        if user.profile.balance < amount:
+            raise OrderError("Solde insuffisant")
+        user.profile.debit += amount
+    else:
+        user.profile.direct_debit += amount
+
+
+def uncharge(user, paymentMethod, amount):
+    """
+    Reverse :func:`charge`.
+    """
+    if paymentMethod.affect_balance:
+        user.profile.debit -= amount
+    else:
+        user.profile.direct_debit -= amount
+
+
+def add_consumption(user, product, quantity):
+    """
+    Add ``quantity`` to the total :class:`~gestion.models.Consumption` of ``user`` for ``product``.
+    """
+    consumption, _ = Consumption.objects.get_or_create(customer=user, product=product)
+    consumption.quantity += quantity
+    consumption.save()
+
+
+def remove_consumption(user, product, quantity):
+    """
+    Reverse :func:`add_consumption`.
+    """
+    consumption = Consumption.objects.filter(customer=user, product=product).first()
+    if consumption:
+        consumption.quantity = max(0, consumption.quantity - quantity)
+        consumption.save()
+
+
+def parse_quantity(value):
+    """
+    Return ``value`` as a non negative integer quantity.
+    """
+    try:
+        quantity = int(value)
+    except (TypeError, ValueError):
+        raise OrderError("Quantité invalide")
+    if quantity < 0:
+        raise OrderError("Quantité invalide")
+    return quantity
+
+
 @active_required
 @login_required
 @permission_required('gestion.add_consumptionhistory')
@@ -74,178 +212,101 @@ def order(request):
     """
     try:
         with transaction.atomic():
-            if("user" not in request.POST or "paymentMethod" not in request.POST or "amount" not in request.POST or "order" not in request.POST):
-                raise Exception("Erreur du post.")
-            else:
-                try:
-                    user = User.objects.get(pk=request.POST['user'])
-                except:
-                    raise Exception("Impossible de récupérer l'utilisateur")
-                previous_debit = user.profile.debit
-                paymentMethod = get_object_or_404(PaymentMethod, pk=request.POST['paymentMethod'])
-                amount = Decimal(request.POST['amount'])
+            for key in ("user", "paymentMethod", "order", "menus", "listPintes", "cotisations", "reloads"):
+                if key not in request.POST:
+                    raise OrderError("Erreur du post.")
+            user = User.objects.filter(pk=request.POST['user']).first() if request.POST['user'].isdigit() else None
+            if user is None:
+                raise OrderError("Impossible de récupérer l'utilisateur")
+            previous_debit = user.profile.debit
+            paymentMethod = PaymentMethod.objects.filter(pk=request.POST['paymentMethod'], is_active=True).first() if request.POST['paymentMethod'].isdigit() else None
+            if paymentMethod is None:
+                raise OrderError("Moyen de paiement invalide")
+            try:
                 order = json.loads(request.POST["order"])
                 menus = json.loads(request.POST["menus"])
                 listPintes = json.loads(request.POST["listPintes"])
                 cotisations = json.loads(request.POST['cotisations'])
                 reloads = json.loads(request.POST['reloads'])
-                gp,_ = GeneralPreferences.objects.get_or_create(pk=1)
-                if (not order) and (not menus) and (not cotisations):
-                    raise Exception("Pas de commande.")
-                if(reloads):
-                    for reload in reloads:
-                        reload_amount = Decimal(reload["value"])*Decimal(reload["quantity"])
-                        if(reload_amount <= 0):
-                            raise Exception("Impossible d'effectuer un rechargement négatif")
-                        reload_payment_method = get_object_or_404(PaymentMethod, pk=reload["payment_method"])
-                        if not reload_payment_method.is_usable_in_reload:
-                            raise Exception("Le moyen de paiement ne peut pas être utilisé pour les rechargements.")
-                        reload_entry = Reload(customer=user, amount=reload_amount, PaymentMethod=reload_payment_method, coopeman=request.user)
-                        reload_entry.save()
-                        user.profile.credit += reload_amount
-                        user.save()
-                if(cotisations):
-                    for co in cotisations:
-                        cotisation = Cotisation.objects.get(pk=co['pk'])
-                        for i in range(co['quantity']):
-                            cotisation_history = CotisationHistory(cotisation=cotisation)
-                            if not paymentMethod.is_usable_in_cotisation:
-                                raise Exception("Le moyen de paiement ne peut pas être utilisé pour les cotisations.")
-                            if(paymentMethod.affect_balance):
-                                if(user.profile.balance >= cotisation_history.cotisation.amount):
-                                    user.profile.debit += cotisation_history.cotisation.amount
-                                else:
-                                    raise Exception("Solde insuffisant")
-                            else:
-                                user.profile.direct_debit += cotisation_history.cotisation.amount
-                            cotisation_history.user = user
-                            cotisation_history.coopeman = request.user
-                            cotisation_history.amount = cotisation.amount
-                            cotisation_history.duration = cotisation.duration
-                            cotisation_history.paymentMethod = paymentMethod
-                            if(user.profile.cotisationEnd and user.profile.cotisationEnd > timezone.now()):
-                                cotisation_history.endDate = user.profile.cotisationEnd + timedelta(days=cotisation.duration)
-                            else:
-                                cotisation_history.endDate = timezone.now() + timedelta(days=cotisation.duration)
-                            user.profile.cotisationEnd = cotisation_history.endDate
-                            user.save()
-                            cotisation_history.save()
-                adherentRequired = False
-                for o in order:
-                    product = get_object_or_404(Product, pk=o["pk"])
-                    adherentRequired = adherentRequired or product.adherentRequired
-                for m in menus:
-                    menu = get_object_or_404(Menu, pk=m["pk"])
-                    adherentRequired = adherentRequired or menu.adherent_required
-                if(adherentRequired and not user.profile.is_adherent):
-                    raise Exception("N'est pas adhérent et devrait l'être.")
-                # Partie un peu complexe : je libère toutes les pintes de la commande, puis je test
-                # s'il a trop de pintes non rendues, puis je réalloue les pintes
-                for pinte in listPintes:
-                    allocate(pinte, None)
-                if(gp.use_pinte_monitoring and gp.lost_pintes_allowed and user.profile.nb_pintes >= gp.lost_pintes_allowed):
-                    raise Exception("Impossible de réaliser la commande : l'utilisateur a perdu trop de pintes.")
-                for pinte in listPintes:
-                    allocate(pinte, user)
-                for o in order:
-                    product = get_object_or_404(Product, pk=o["pk"])
-                    quantity = int(o["quantity"])
-                    if(product.draft_category == Product.DRAFT_PINTE):
-                        keg = get_object_or_404(Keg, pinte=product)
-                        if(not keg.is_active):
-                            raise Exception("Fût non actif")
-                        kegHistory = get_object_or_404(KegHistory, keg=keg, isCurrentKegHistory=True)
-                        kegHistory.quantitySold += Decimal(quantity * 0.5)
-                        kegHistory.amountSold += Decimal(quantity * product.amount)
-                        kegHistory.save()
-                    elif(product.draft_category == Product.DRAFT_DEMI):
-                        keg = get_object_or_404(Keg, demi=product)
-                        if(not keg.is_active):
-                            raise Exception("Fût non actif")
-                        kegHistory = get_object_or_404(KegHistory, keg=keg, isCurrentKegHistory=True)
-                        kegHistory.quantitySold += Decimal(quantity * 0.25)
-                        kegHistory.amountSold += Decimal(quantity * product.amount)
-                        kegHistory.save()
-                    elif(product.draft_category == Product.DRAFT_GALOPIN):
-                        keg = get_object_or_404(Keg, galopin=product)
-                        if(not keg.is_active):
-                            raise Exception("Fût non actif")
-                        kegHistory = get_object_or_404(KegHistory, keg=keg, isCurrentKegHistory=True)
-                        kegHistory.quantitySold += Decimal(quantity * 0.125)
-                        kegHistory.amountSold += Decimal(quantity * product.amount)
-                        kegHistory.save()
-                    if product.use_stocks:
-                        if(product.stock >= quantity):
-                            product.stock -= quantity
-                            product.save()
-                        else:
-                            raise Exception("Le stock du produit n'autorise pas l'opération")
-                    consumption, _ = Consumption.objects.get_or_create(customer=user, product=product)
-                    consumption.quantity += quantity
-                    consumption.save()
-                    ch = ConsumptionHistory(customer=user, quantity=quantity, paymentMethod=paymentMethod, product=product, amount=Decimal(quantity*product.amount), coopeman=request.user)
-                    ch.save()
-                    user.profile.alcohol += Decimal(quantity * float(product.deg) * product.volume * 0.79 /10 /1000)
-                    if(paymentMethod.affect_balance):
-                        if(user.profile.balance >= Decimal(product.amount*quantity)):
-                            user.profile.debit += Decimal(product.amount*quantity)
-                        else:
-                            raise Exception("Solde insuffisant")
-                    else:
-                        user.profile.direct_debit += Decimal(product.amount*quantity)
-                for m in menus:
-                    menu = get_object_or_404(Menu, pk=m["pk"])
-                    quantity = int(m["quantity"])
-                    mh = MenuHistory(customer=user, quantity=quantity, paymentMethod=paymentMethod, menu=menu, amount=int(quantity*menu.amount), coopeman=request.user)
-                    mh.save()
-                    if(paymentMethod.affect_balance):
-                        if(user.profile.balance >= Decimal(product.amount*quantity)):
-                            user.profile.debit += Decimal(product.amount*quantity)
-                        else:
-                            raise Exception("Solde insuffisant")
-                    else:
-                        user.profile.direct_debit += Decimal(product.amount*quantity)
-                    for article in menu.articles.all():
-                        consumption, _ = Consumption.objects.get_or_create(customer=user, product=article)
-                        consumption.quantity += quantity
-                        consumption.save()
-                        if(article.draft_category == Product.DRAFT_PINTE):
-                            keg = get_object_or_404(Keg, pinte=article)
-                            if(not keg.is_active):
-                                raise Exception("Fût non actif")
-                            kegHistory = get_object_or_404(KegHistory, keg=keg, isCurrentKegHistory=True)
-                            kegHistory.quantitySold += Decimal(quantity * 0.5)
-                            kegHistory.amountSold += Decimal(quantity * product.amount)
-                            kegHistory.save()
-                        elif(article.draft_category == Product.DRAFT_DEMI):
-                            keg = get_object_or_404(Keg, demi=article)
-                            if(not keg.is_active):
-                                raise Exception("Fût non actif")
-                            kegHistory = get_object_or_404(KegHistory, keg=keg, isCurrentKegHistory=True)
-                            kegHistory.quantitySold += Decimal(quantity * 0.25)
-                            kegHistory.amountSold += Decimal(quantity * product.amount)
-                            kegHistory.save()
-                        elif(article.draft_category == Product.DRAFT_GALOPIN):
-                            keg = get_object_or_404(Keg, galopin=article)
-                            if(not keg.is_active):
-                                raise Exception("Fût non actif")
-                            kegHistory = get_object_or_404(KegHistory, keg=keg, isCurrentKegHistory=True)
-                            kegHistory.quantitySold += Decimal(quantity * 0.125)
-                            kegHistory.amountSold += Decimal(quantity * product.amount)
-                            kegHistory.save()
-                        if article.use_stocks:
-                            if(article.stock >= quantity):
-                                article.stock -= quantity
-                                article.save()
-                            else:
-                                raise Exception("Le stock du produit " + article.name + "n'autorise pas l'opération")
-                        user.profile.alcohol += Decimal(quantity * float(product.deg) * product.volume * 0.79 /10 /1000)
+            except ValueError:
+                raise OrderError("Erreur du post.")
+            gp, _ = GeneralPreferences.objects.get_or_create(pk=1)
+            # Load and validate every line before touching anything
+            order = [(get_object_or_404(Product, pk=o["pk"]), parse_quantity(o["quantity"])) for o in order]
+            menus = [(get_object_or_404(Menu, pk=m["pk"]), parse_quantity(m["quantity"])) for m in menus]
+            cotisations = [(get_object_or_404(Cotisation, pk=c["pk"]), parse_quantity(c["quantity"])) for c in cotisations]
+            order = [(p, q) for p, q in order if q > 0]
+            menus = [(m, q) for m, q in menus if q > 0]
+            cotisations = [(c, q) for c, q in cotisations if q > 0]
+            if not order and not menus and not cotisations and not any(r.get("quantity") for r in reloads):
+                raise OrderError("Pas de commande.")
+            for reload in reloads:
+                try:
+                    reload_quantity = parse_quantity(reload["quantity"])
+                    reload_amount = Decimal(str(reload["value"])) * reload_quantity
+                except (KeyError, TypeError, InvalidOperation):
+                    raise OrderError("Rechargement invalide")
+                if reload_quantity == 0:
+                    continue
+                if reload_amount <= 0:
+                    raise OrderError("Impossible d'effectuer un rechargement négatif")
+                reload_payment_method = get_object_or_404(PaymentMethod, pk=reload["payment_method"])
+                if not reload_payment_method.is_usable_in_reload or not reload_payment_method.is_active:
+                    raise OrderError("Le moyen de paiement ne peut pas être utilisé pour les rechargements.")
+                Reload.objects.create(customer=user, amount=reload_amount, PaymentMethod=reload_payment_method, coopeman=request.user)
+                user.profile.credit += reload_amount
                 user.save()
-                if user.profile.debit >= 1000 and previous_debit < 1000:
-                    return HttpResponse("fame")
-                return HttpResponse("La commande a bien été effectuée")
-    except Exception as e:
-        return HttpResponse("Impossible d'effectuer la transaction : " + e.args[0])
+            if cotisations and not paymentMethod.is_usable_in_cotisation:
+                raise OrderError("Le moyen de paiement ne peut pas être utilisé pour les cotisations.")
+            for cotisation, quantity in cotisations:
+                for _ in range(quantity):
+                    charge(user, paymentMethod, cotisation.amount)
+                    if user.profile.cotisationEnd and user.profile.cotisationEnd > timezone.now():
+                        endDate = user.profile.cotisationEnd + timedelta(days=cotisation.duration)
+                    else:
+                        endDate = timezone.now() + timedelta(days=cotisation.duration)
+                    CotisationHistory.objects.create(
+                        user=user, coopeman=request.user, cotisation=cotisation, paymentMethod=paymentMethod,
+                        amount=cotisation.amount, duration=cotisation.duration, amount_ptm=cotisation.amount_ptm,
+                        endDate=endDate,
+                    )
+                    user.profile.cotisationEnd = endDate
+                    user.save()
+            adherentRequired = any(p.adherentRequired for p, _ in order) or any(m.adherent_required for m, _ in menus)
+            if adherentRequired and not user.profile.is_adherent:
+                raise OrderError("N'est pas adhérent et devrait l'être.")
+            # Release every pint of the order, check that the user has not lost too many pints, then allocate them
+            for pinte in listPintes:
+                allocate(pinte, None)
+            if gp.use_pinte_monitoring and gp.lost_pintes_allowed and user.profile.nb_pintes >= gp.lost_pintes_allowed:
+                raise OrderError("Impossible de réaliser la commande : l'utilisateur a perdu trop de pintes.")
+            for pinte in listPintes:
+                allocate(pinte, user)
+            for product, quantity in order:
+                amount = product.amount * quantity
+                add_to_keg_history(product, quantity, amount)
+                take_from_stock(product, quantity)
+                add_consumption(user, product, quantity)
+                ConsumptionHistory.objects.create(customer=user, quantity=quantity, paymentMethod=paymentMethod, product=product, amount=amount, coopeman=request.user)
+                user.profile.alcohol += alcohol_quantity(product, quantity)
+                charge(user, paymentMethod, amount)
+            for menu, quantity in menus:
+                amount = menu.amount * quantity
+                MenuHistory.objects.create(customer=user, quantity=quantity, paymentMethod=paymentMethod, menu=menu, amount=amount, coopeman=request.user)
+                charge(user, paymentMethod, amount)
+                for article in menu.articles.all():
+                    add_consumption(user, article, quantity)
+                    add_to_keg_history(article, quantity, article.amount * quantity)
+                    take_from_stock(article, quantity)
+                    user.profile.alcohol += alcohol_quantity(article, quantity)
+            user.save()
+            if user.profile.debit >= 1000 and previous_debit < 1000:
+                return HttpResponse("fame")
+            return HttpResponse("La commande a bien été effectuée")
+    except Http404:
+        return HttpResponse("Impossible d'effectuer la transaction : élément introuvable")
+    except OrderError as e:
+        return HttpResponse("Impossible d'effectuer la transaction : " + str(e))
 
 @active_required
 @login_required
@@ -268,6 +329,7 @@ def reload(request):
         messages.error(request, "Le rechargement a échoué")
     return redirect(reverse('gestion:manage'))
 
+@require_POST
 @active_required
 @login_required
 @permission_required('gestion.delete_reload')
@@ -313,6 +375,7 @@ def refund(request):
         messages.error(request, "Le remboursement a échoué")
     return redirect(reverse('gestion:manage'))
 
+@require_POST
 @active_required
 @login_required
 @permission_required('gestion.delete_consumptionhistory')
@@ -321,72 +384,23 @@ def cancel_consumption(request, pk):
     Delete a :class:`consumption history <gestion.models.ConsumptionHistory>`.
 
     pk
-        The primary key of the consumption history to delete. 
+        The primary key of the consumption history to delete.
     """
     consumption = get_object_or_404(ConsumptionHistory, pk=pk)
     user = consumption.customer
     product = consumption.product
-    if consumption.paymentMethod.affect_balance:
-        user.profile.debit -= consumption.amount
-    else:
-        user.profile.direct_debit -= consumption.amount
-    user.profile.alcohol -= Decimal(consumption.quantity * float(consumption.product.deg) * consumption.product.volume * 0.79 /10 /1000)
-    user.save()
-    consumptionT = Consumption.objects.get(customer=user, product=consumption.product)
-    consumptionT.quantity -= consumption.quantity
-    consumptionT.save()
-    if product.use_stocks:
-        product.stock += consumption.quantity
-        product.save()
-    if(product.draft_category == Product.DRAFT_PINTE):
-        keg = get_object_or_404(Keg, pinte=product)
-        kegHistory = KegHistory.objects.filter(keg=keg, isCurrentKegHistory=True)
-        if kegHistory:
-            kegH = kegHistory[0]
-        else:
-            kegHistory =  KegHistory.objects.filter(keg=keg).order_by('-closingDate')
-            if kegHistory:
-                kegH = kegHistory[0]
-            else:
-                kegH = None
-        if kegH:
-            kegH.quantitySold -= Decimal(consumption.quantity * 0.5)
-            kegH.amountSold -= Decimal(consumption.quantity * product.amount)
-            kegH.save()
-    elif(product.draft_category == Product.DRAFT_DEMI):
-        keg = get_object_or_404(Keg, demi=product)
-        kegHistory = KegHistory.objects.filter(keg=keg, isCurrentKegHistory=True)
-        if kegHistory:
-            kegH = kegHistory[0]
-        else:
-            kegHistory =  KegHistory.objects.filter(keg=keg).order_by('-closingDate')
-            if kegHistory:
-                kegH = kegHistory[0]
-            else:
-                kegH = None
-        if kegH:
-            kegH.quantitySold -= Decimal(consumption.quantity * 0.25)
-            kegH.amountSold -= Decimal(consumption.quantity * product.amount)
-            kegH.save()
-    elif(product.draft_category == Product.DRAFT_GALOPIN):
-        keg = get_object_or_404(Keg, galopin=product)
-        kegHistory = KegHistory.objects.filter(keg=keg, isCurrentKegHistory=True)
-        if kegHistory:
-            kegH = kegHistory[0]
-        else:
-            kegHistory =  KegHistory.objects.filter(keg=keg).order_by('-closingDate')
-            if kegHistory:
-                kegH = kegHistory[0]
-            else:
-                kegH = None
-        if kegH:
-            kegH.quantitySold += Decimal(consumption.quantity * 0.125)
-            kegH.amountSold += Decimal(consumption.quantity * product.amount)
-            kegH.save()
-    consumption.delete()
+    with transaction.atomic():
+        uncharge(user, consumption.paymentMethod, consumption.amount)
+        user.profile.alcohol -= alcohol_quantity(product, consumption.quantity)
+        user.save()
+        remove_consumption(user, product, consumption.quantity)
+        put_back_in_stock(product, consumption.quantity)
+        remove_from_keg_history(product, consumption.quantity, consumption.amount, consumption.date)
+        consumption.delete()
     messages.success(request, "La consommation a bien été annulée")
     return redirect(reverse('users:profile', kwargs={'pk': user.pk}))
 
+@require_POST
 @active_required
 @login_required
 @permission_required('gestion.delete_menuhistory')
@@ -395,23 +409,20 @@ def cancel_menu(request, pk):
     Delete a :class:`menu history <gestion.models.MenuHistory>`.
 
     pk
-        The primary key of the menu history to delete. 
+        The primary key of the menu history to delete.
     """
     menu_history = get_object_or_404(MenuHistory, pk=pk)
     user = menu_history.customer
-    if menu_history.paymentMethod.affect_balance:
-        user.profile.debit -= menu_history.amount
-    else:
-        user.profile.direct_debit -= menu_history.amount
-    for product in menu_history.menu.articles:
-        product.stock += menu_history.quantity
-        product.save()
-        consumptionT = Consumption.objects.get(customer=user, product=product)
-        consumptionT -= menu_history.quantity
-        consumptionT.save()
-        user.profile.alcohol -= Decimal(menu_history.quantity * float(menu_history.product.deg) * menu_history.product.volume * 0.79 /10 /1000)
-    user.save()
-    menu_history.delete()
+    quantity = menu_history.quantity
+    with transaction.atomic():
+        uncharge(user, menu_history.paymentMethod, menu_history.amount)
+        for article in menu_history.menu.articles.all():
+            remove_consumption(user, article, quantity)
+            put_back_in_stock(article, quantity)
+            remove_from_keg_history(article, quantity, article.amount * quantity, menu_history.date)
+            user.profile.alcohol -= alcohol_quantity(article, quantity)
+        user.save()
+        menu_history.delete()
     messages.success(request, "La consommation du menu a bien été annulée")
     return redirect(reverse('users:profile', kwargs={'pk': user.pk}))
 
@@ -502,14 +513,15 @@ def getProduct(request, pk):
     pk
         The primary key of the :class:`gestion.models.Product` to get infos.
     """
-    product = Product.objects.get(pk=pk)
-    if product.category == Product.DRAFT_PINTE:
+    product = get_object_or_404(Product, pk=pk)
+    if product.draft_category == Product.DRAFT_PINTE:
         nb_pintes = 1
     else:
         nb_pintes = 0
-    data = json.dumps({"pk": product.pk, "name": product.name, "amount": product.amount, "needQuantityButton": product.needQuantityButton, "nb_pintes": nb_pintes})
+    data = json.dumps({"pk": product.pk, "name": product.name, "amount": product.amount, "needQuantityButton": product.needQuantityButton, "nb_pintes": nb_pintes}, default=float)
     return HttpResponse(data, content_type='application/json')
 
+@require_POST
 @active_required
 @login_required
 @permission_required('gestion.change_product')
@@ -526,7 +538,7 @@ def switch_activate(request, pk):
     messages.success(request, "La disponibilité du produit a bien été changée")
     return redirect(reverse('gestion:productProfile', kwargs={'pk': product.pk}))
 
-class ProductsAutocomplete(autocomplete.Select2QuerySetView):
+class ProductsAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
     """
     Autocomplete view for all :class:`products <gestion.models.Product>`.
     """
@@ -536,7 +548,7 @@ class ProductsAutocomplete(autocomplete.Select2QuerySetView):
             qs = qs.filter(name__icontains=self.q)
         return qs
 
-class ActiveProductsAutocomplete(autocomplete.Select2QuerySetView):
+class ActiveProductsAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
     """
     Autocomplete view for active :class:`products <gestion.models.Product>`.
     """
@@ -546,15 +558,19 @@ class ActiveProductsAutocomplete(autocomplete.Select2QuerySetView):
             qs = qs.filter(name__icontains=self.q)
         return qs
 
+@require_POST
 @active_required
 @login_required
 @permission_required('gestion.change_product')
 def update_stock(request, pk):
     product = get_object_or_404(Product, pk=pk)
-    if("stock" in request.GET):
-        if product.use_stocks:
-            product.stock = request.GET.get("stock")
-            product.save()
+    try:
+        stock = int(request.POST.get("stock", ""))
+    except ValueError:
+        return HttpResponse("Stock invalide", status=400)
+    if product.use_stocks:
+        product.stock = stock
+        product.save()
     return HttpResponse("Le stock a bien été mis à jour")
 
 @active_required
@@ -632,7 +648,7 @@ def addKeg(request):
                 deg = form.cleaned_data["deg"],
                 adherentRequired = True,
                 showingMultiplier = 1,
-                draft_category = Product.DRAFT_DEMI,
+                draft_category = Product.DRAFT_GALOPIN,
                 use_stocks=False,
             )
             galopin.save()
@@ -715,6 +731,7 @@ def openKeg(request):
         return redirect(reverse('gestion:kegsList'))
     return render(request, "form.html", {"form": form, "form_title":"Percutage d'un fût", "form_button":"Percuter", "form_button_icon": "fill-drip"})
 
+@require_POST
 @active_required
 @login_required
 @permission_required('gestion.open_keg')
@@ -780,6 +797,7 @@ def closeKeg(request):
         return redirect(reverse('gestion:kegsList'))
     return render(request, "form.html", {"form": form, "form_title":"Fermeture d'un fût", "form_button":"Fermer le fût", "form_button_icon": "fill"})
 
+@require_POST
 @active_required
 @login_required
 @permission_required('gestion.close_keg')
@@ -835,20 +853,22 @@ def kegH(request, pk):
     kegHistory = KegHistory.objects.filter(keg=keg).order_by('-openingDate')
     return render(request, "gestion/kegh.html", {"keg": keg, "kegHistory": kegHistory})
 
-class KegActiveAutocomplete(autocomplete.Select2QuerySetView):
+class KegActiveAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
     """
     Autocomplete view for active :class:`kegs <gestion.models.Keg>`.
     """
+    permissions = ('gestion.close_keg', 'gestion.view_keg')
     def get_queryset(self):
         qs = Keg.objects.filter(is_active = True)
         if self.q:
             qs = qs.filter(name__icontains=self.q)
         return qs
 
-class KegPositiveAutocomplete(autocomplete.Select2QuerySetView):
+class KegPositiveAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
     """
     Autocomplete view for :class:`kegs <gestion.models.Keg>` with positive stockHold.
     """
+    permissions = ('gestion.open_keg', 'gestion.view_keg')
     def get_queryset(self):
         qs = Keg.objects.filter(stockHold__gt = 0)
         if self.q:
@@ -914,6 +934,7 @@ def menus_list(request):
     menus = Menu.objects.all()
     return render(request, "gestion/menus_list.html", {"menus": menus})
 
+@require_POST
 @active_required
 @login_required
 @permission_required('gestion.change_menu')
@@ -939,16 +960,17 @@ def get_menu(request, pk):
     """
     menu = get_object_or_404(Menu, pk=pk)
     nb_pintes = 0
-    for article in menu.articles:
-        if article.category == Product.DRAFT_PINTE:
+    for article in menu.articles.all():
+        if article.draft_category == Product.DRAFT_PINTE:
             nb_pintes +=1
-    data = json.dumps({"pk": menu.pk, "name": menu.name, "amount" : menu.amount, "needQuantityButton": False, "nb_pintes": nb_pintes})
+    data = json.dumps({"pk": menu.pk, "name": menu.name, "amount" : menu.amount, "needQuantityButton": False, "nb_pintes": nb_pintes}, default=float)
     return HttpResponse(data, content_type='application/json')
 
-class MenusAutocomplete(autocomplete.Select2QuerySetView):
+class MenusAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
     """
     Autocomplete view for active :class:`menus <gestion.models.Menu>`.
     """
+    permissions = ('gestion.view_menu',)
     def get_queryset(self):
         qs = Menu.objects.all()
         if self.q:
@@ -988,6 +1010,7 @@ def allocate(pinte_pk, user):
     except Pinte.DoesNotExist:
         return False
 
+@require_POST
 @active_required
 @login_required
 @permission_required('gestion.change_pinte')
@@ -1014,10 +1037,17 @@ def add_pintes(request):
     form = PinteForm(request.POST or None)
     if form.is_valid():
         ids = form.cleaned_data['ids']
-        if ids != "":
-            ids = ids.split(" ")
-        else:
+        if ids.strip() != "":
+            try:
+                ids = [int(x) for x in ids.split()]
+            except ValueError:
+                messages.error(request, "Les numéros doivent être des entiers séparés par des espaces")
+                return redirect(request.path)
+        elif form.cleaned_data['begin'] is not None and form.cleaned_data['end'] is not None:
             ids = range(form.cleaned_data['begin'], form.cleaned_data['end'] + 1)
+        else:
+            messages.error(request, "Renseignez des numéros ou un début et une fin")
+            return redirect(request.path)
         i = 0
         for id in ids:
             if not Pinte.objects.filter(pk=id).exists():
@@ -1038,10 +1068,17 @@ def release_pintes(request):
     form = PinteForm(request.POST or None)
     if form.is_valid():
         ids = form.cleaned_data['ids']
-        if ids != "":
-            ids = ids.split(" ")
-        else:
+        if ids.strip() != "":
+            try:
+                ids = [int(x) for x in ids.split()]
+            except ValueError:
+                messages.error(request, "Les numéros doivent être des entiers séparés par des espaces")
+                return redirect(request.path)
+        elif form.cleaned_data['begin'] is not None and form.cleaned_data['end'] is not None:
             ids = range(form.cleaned_data['begin'], form.cleaned_data['end'] + 1)
+        else:
+            messages.error(request, "Renseignez des numéros ou un début et une fin")
+            return redirect(request.path)
         i = 0
         for id in ids:
             if allocate(id, None):
@@ -1081,12 +1118,16 @@ def gen_invoice(request):
     """
     form = GenerateInvoiceForm(request.POST or None)
     if form.is_valid():
-        products = [x.split(";") for x in form.cleaned_data["products"].split("\n")]
+        products = [x.strip().split(";") for x in form.cleaned_data["products"].splitlines() if x.strip()]
         total = 0
-        for product in products:
-            sub_total = Decimal(product[1]) * Decimal(product[2])
-            product.append(sub_total)
-            total += sub_total
+        try:
+            for product in products:
+                sub_total = Decimal(product[1].strip().replace(",", ".")) * Decimal(product[2].strip().replace(",", "."))
+                product.append(sub_total)
+                total += sub_total
+        except (IndexError, InvalidOperation):
+            messages.error(request, "Les produits doivent être au format nom;prix;quantité, un par ligne")
+            return render(request, "form.html", {"form": form, "form_title": "Génération d'une facture", "form_button": "Générer", "form_button_icon": "file-pdf"})
         return render_to_pdf(
             request,
             'gestion/invoice.tex',
@@ -1117,44 +1158,28 @@ def gen_releve(request):
     form = GenerateReleveForm(request.POST or None)
     if form.is_valid():
         begin, end = form.cleaned_data['begin'], form.cleaned_data['end']
-        consumptions = ConsumptionHistory.objects.filter(date__gte=begin).filter(date__lte=end).order_by('-date')
-        reloads = Reload.objects.filter(date__gt=begin).filter(date__lt=end).order_by('-date')
-        refunds = Refund.objects.filter(date__gt=begin).filter(date__lt=end).order_by('-date')
-        cotisations = CotisationHistory.objects.filter(paymentDate__gt=begin).filter(paymentDate__lt=end).order_by('-paymentDate')
-        especes = PaymentMethod.objects.get(name="Espèces")
-        lydia = PaymentMethod.objects.get(name="Lydia")
-        cheque = PaymentMethod.objects.get(name="Chèque")
-        value_especes = 0
-        value_lydia = 0
-        value_cheque = 0
-        for consumption in consumptions:
-            pm = consumption.paymentMethod
-            if pm == especes:
-                value_especes += consumption.amount
-            elif pm == lydia:
-                value_lydia += consumption.amount
-            elif pm == cheque:
-                value_cheque += consumption.amount
-        for reload in reloads:
-            pm = reload.PaymentMethod
-            if pm == especes:
-                value_especes += reload.amount
-            elif pm == lydia:
-                value_lydia += reload.amount
-            elif pm == cheque:
-                value_cheque += reload.amount
+        consumptions = ConsumptionHistory.objects.filter(date__gte=begin, date__lte=end).order_by('-date')
+        menus = MenuHistory.objects.filter(date__gte=begin, date__lte=end).order_by('-date')
+        reloads = Reload.objects.filter(date__gte=begin, date__lte=end).order_by('-date')
+        refunds = Refund.objects.filter(date__gte=begin, date__lte=end).order_by('-date')
+        cotisations = CotisationHistory.objects.filter(paymentDate__gte=begin, paymentDate__lte=end).order_by('-paymentDate')
+        totals = {"Espèces": 0, "Lydia": 0, "Chèque": 0}
+        for entries, get_pm in (
+            (consumptions, lambda x: x.paymentMethod),
+            (menus, lambda x: x.paymentMethod),
+            (reloads, lambda x: x.PaymentMethod),
+            (cotisations, lambda x: x.paymentMethod),
+        ):
+            for entry in entries:
+                name = get_pm(entry).name
+                if name in totals:
+                    totals[name] += entry.amount
+        # Refunds are given in cash
         for refund in refunds:
-            value_especes -= refund.amount
-        for cot in cotisations:
-            pm = cot.paymentMethod
-            if pm == especes:
-                value_especes += cot.amount
-            elif pm == lydia:
-                value_lydia += cot.amount
-            elif pm == cheque:
-                value_cheque += cot.amount
-        now = datetime.now()
-        return render_to_pdf(request, 'gestion/releve.tex', {"consumptions": consumptions, "reloads": reloads, "refunds": refunds, "cotisations": cotisations, "begin": begin, "end": end, "now": now, "value_especes": value_especes, "value_lydia": value_lydia, "value_cheque": value_cheque}, filename="releve.pdf")
+            totals["Espèces"] -= refund.amount
+        value_especes, value_lydia, value_cheque = totals["Espèces"], totals["Lydia"], totals["Chèque"]
+        now = timezone.now()
+        return render_to_pdf(request, 'gestion/releve.tex', {"consumptions": consumptions, "menus": menus, "reloads": reloads, "refunds": refunds, "cotisations": cotisations, "begin": begin, "end": end, "now": now, "value_especes": value_especes, "value_lydia": value_lydia, "value_cheque": value_cheque}, filename="releve.pdf")
     else:
         return render(request, "form.html", {"form": form, "form_title": "Génération d'un relevé", "form_button": "Générer", "form_button_icon": "file-pdf"})
 
@@ -1261,10 +1286,11 @@ def categoryProfile(request, pk):
     category = get_object_or_404(Category, pk=pk)
     return render(request, "gestion/category_profile.html", {"category": category})
 
-class CategoriesAutocomplete(autocomplete.Select2QuerySetView):
+class CategoriesAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
     """
     Autocomplete view for active :class:`categories <gestion.models.Category>`.
     """
+    permissions = ('gestion.view_category',)
     def get_queryset(self):
         qs = Category.objects.all()
         if self.q:
@@ -1273,6 +1299,8 @@ class CategoriesAutocomplete(autocomplete.Select2QuerySetView):
 
 ########## Compute price ##########
 
+@active_required
+@login_required
 def compute_price_view(request):
     form = ComputePriceForm(request.POST or None)
     if form.is_valid():

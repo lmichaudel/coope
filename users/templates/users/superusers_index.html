@@ -25,7 +25,7 @@
 				<tr>
 					<td><a href="{% url 'users:profile' user.pk %}">{{user}}</a></td>
 					<td><a class="button small" href="{% url 'users:profile' user.pk %}"><i class="fa fa-user"></i> Profil</a></td>
-					<td><a class="button small" href="{% url 'users:removeSuperuser' user.pk %}"><i class="fa fa-minus-square"></i> Retirer des superusers</a></td>
+					<td><form method="post" action="{% url 'users:removeSuperuser' user.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer le retrait ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-minus-square"></i> Retirer des superusers</button></form></td>
 				</tr>
 				{% endfor %}
 			</tbody>

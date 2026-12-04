@@ -4,7 +4,7 @@
 
 {% block navbar %}
 <ul>
-	<li><a href="#first">Rechargements (<a href="{% url 'profile:users' user.pk %}">{{user}}</a>)</a></li>
+	<li><a href="#first">Rechargements (<a href="{% url 'users:profile' user.pk %}">{{user}}</a>)</a></li>
 </ul>
 {% endblock %}
 {% block content %}
@@ -32,7 +32,7 @@
 						<td>{{reload.PaymentMethod}}</td>
 						<td>{{reload.date}}</td>
 						{% if perms.gestion.delete_reload %}
-						<td><a href="{% url 'gestion:cancelReload' reload.pk %}" class="button small">Annuler</a></td>
+						<td><form method="post" action="{% url 'gestion:cancelReload' reload.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer l&#39;annulation ?&quot;)">{% csrf_token %}<button type="submit" class="button small">Annuler</button></form></td>
 						{% endif %}
 					</tr>
 					{% endfor %}

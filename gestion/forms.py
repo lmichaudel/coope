@@ -57,8 +57,11 @@ class CreateKegForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        if cleaned_data.get("name")[0:4] != "Fût ":
+        if not (cleaned_data.get("name") or "").startswith("Fût "):
             raise ValidationError("Le nom du fût doit être sous la forme 'Fût nom de la bière'")
+        if cleaned_data.get("capacity") is not None and cleaned_data["capacity"] <= 0:
+            raise ValidationError("La capacité doit être strictement positive")
+        return cleaned_data
 
 class EditKegForm(forms.ModelForm):
     """
@@ -72,8 +75,11 @@ class EditKegForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        if cleaned_data.get("name")[0:4] != "Fût ":
+        if not (cleaned_data.get("name") or "").startswith("Fût "):
             raise ValidationError("Le nom du fût doit être sous la forme 'Fût nom de la bière'")
+        if cleaned_data.get("capacity") is not None and cleaned_data["capacity"] <= 0:
+            raise ValidationError("La capacité doit être strictement positive")
+        return cleaned_data
 
 class MenuForm(forms.ModelForm):
     """

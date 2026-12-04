@@ -29,7 +29,7 @@
                     <td>{{improvement.get_mode_display}}</td>
                     <td><i class="fa fa-{{improvement.seen|yesno:'check,times'}}"></i></td>
                     <td>{{improvement.date}}</td>
-                    <td><a href="{% url 'preferences:improvementProfile' improvement.pk %}" class="button small"><i class="fa fa-eye"></i> Voir</a> <a href="{% url 'preferences:changeImprovementState' improvement.pk %}" class="button small"><i class="fa fa-check"></i> Passer en fait</a> <a href="{% url 'preferences:deleteImprovement' improvement.pk %}" class="button small"><i class="fa fa-trash"></i> Supprimer</a></td>
+                    <td><a href="{% url 'preferences:improvementProfile' improvement.pk %}" class="button small"><i class="fa fa-eye"></i> Voir</a> <form method="post" action="{% url 'preferences:changeImprovementState' improvement.pk %}" class="post-link">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-check"></i> Passer en fait</button></form> <form method="post" action="{% url 'preferences:deleteImprovement' improvement.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-trash"></i> Supprimer</button></form></td>
 				</tr>
 				{% endfor %}
 			</tbody>
@@ -58,7 +58,7 @@
                     <td>{{improvement.get_mode_display}}</td>
                     <td><i class="fa fa-{{improvement.seen|yesno:'check,times'}}"></i></td>
                     <td>{{improvement.date}}</td>
-                    <td><a href="{% url 'preferences:improvementProfile' improvement.pk %}" class="button small"><i class="fa fa-eye"></i> Voir</a> <a href="{% url 'preferences:changeImprovementState' improvement.pk %}" class="button small"><i class="fa fa-check"></i> Passer en non fait</a> <a href="{% url 'preferences:deleteImprovement' improvement.pk %}" class="button small"><i class="fa fa-trash"></i> Supprimer</a></td>
+                    <td><a href="{% url 'preferences:improvementProfile' improvement.pk %}" class="button small"><i class="fa fa-eye"></i> Voir</a> <form method="post" action="{% url 'preferences:changeImprovementState' improvement.pk %}" class="post-link">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-check"></i> Passer en non fait</button></form> <form method="post" action="{% url 'preferences:deleteImprovement' improvement.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-trash"></i> Supprimer</button></form></td>
 				</tr>
 				{% endfor %}
 			</tbody>

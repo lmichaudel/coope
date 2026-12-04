@@ -18,7 +18,7 @@ def home(request):
     Redirect the user either to :func:`~gestion.views.manage` view (if connected and staff) or :func:`~coopeV3.views.homepage` view (if connected and not staff) or :func:`~users.views.loginView` view (if not connected).
     """
     if request.user.is_authenticated:
-        if(request.user.has_perm('gestion.can_manage')):
+        if any(request.user.has_perm(perm) for perm in ('gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.add_refund')):
             return redirect(reverse('gestion:manage'))
         else:
             return redirect(reverse('homepage'))
@@ -46,13 +46,13 @@ def about(request):
     """
     contributors = []
     try:
-        with open(settings.BASE_DIR + "/contributors.txt", "r") as f:
+        with open(settings.BASE_DIR / "contributors.txt", "r") as f:
             for line in f:
                 contributors.append((line[:line.find('(')], int(line[(line.find('(') + 1):line.find(')')])))
     except:
         pass
     license = []
-    with open(settings.BASE_DIR + "/LICENSE", "r") as f:
+    with open(settings.BASE_DIR / "LICENSE", "r") as f:
         for line in f:
             license.append(line)
     return render(request, "about.html", {"contributors": contributors, "license": license})

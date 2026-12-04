@@ -8,8 +8,19 @@ balance = 0
 username = ""
 id_user = 0
 listPintes = []
-nbPintes = 0;
 use_pinte_monitoring = false;
+
+function nb_pintes(){
+	// Number of pints to allocate, computed from the current quantities
+	n = 0;
+	for(k=0; k<products.length; k++){
+		n += products[k].quantity * products[k].nb_pintes;
+	}
+	for(k=0; k<menus.length; k++){
+		n += menus[k].quantity * menus[k].nb_pintes;
+	}
+	return n;
+}
 
 function get_config(){
 	res = $.get("../preferences/getConfig", function(data){
@@ -19,15 +30,13 @@ function get_config(){
 
 function get_product(id){
 	res = $.get("getProduct/" + id, function(data){
-		nbPintes += data.nb_pintes;
-		add_product(data.pk, data.name, data.amount, data.needQuantityButton);
+		add_product(data.pk, data.name, data.amount, data.needQuantityButton, data.nb_pintes);
 	});
 }
 
 function get_menu(id){
 	res = $.get("getMenu/" + id, function(data){
-		nbPintes += data.nb_pintes;
-		add_menu(data.pk, data.name, data.amount, data.needQuantityButton);
+		add_menu(data.pk, data.name, data.amount, data.nb_pintes);
 	});
 }
 
@@ -37,7 +46,7 @@ function get_cotisation(id){
 	});
 }
 
-function add_product(pk, name, amount, needQuantityButton){
+function add_product(pk, name, amount, needQuantityButton, nb_pintes){
 	exist = false
 	index = -1;
 	for(k=0;k < products.length; k++){
@@ -51,18 +60,18 @@ function add_product(pk, name, amount, needQuantityButton){
 	}else{
 		quantity = 1;
 	}
-	if(quantity == null || !Number.isInteger(quantity)){
+	if(quantity == null || !Number.isInteger(quantity) || quantity < 0){
 		quantity = 1;
 	}
 	if(exist){
 		products[index].quantity += quantity;
 	}else{
-		products.push({"pk": pk, "name": name, "amount": amount, "quantity": quantity});
+		products.push({"pk": pk, "name": name, "amount": amount, "quantity": quantity, "nb_pintes": nb_pintes});
 	}
 	generate_html()
 }
 
-function add_menu(pk, name, amount){
+function add_menu(pk, name, amount, nb_pintes){
 	exist = false;
 	index = -1;
 	for(k=0; k < menus.length; k++){
@@ -74,7 +83,7 @@ function add_menu(pk, name, amount){
 	if(exist){
 		menus[index].quantity += 1;
 	}else{
-		menus.push({"pk": pk, "name": name, "amount": amount, "quantity":1});
+		menus.push({"pk": pk, "name": name, "amount": amount, "quantity":1, "nb_pintes": nb_pintes});
 	}
 	generate_html();
 }
@@ -155,28 +164,28 @@ function updateTotal(){
 }
 
 function updateInput(a){
-	quantity = parseInt(a.value)
+	quantity = Math.max(0, parseInt(a.value) || 0)
 	k = parseInt(a.getAttribute("data-target"))
 	products[k].quantity = quantity
 	generate_html()
 }
 
 function updateMenuInput(a){
-	quantity = parseInt(a.value);
+	quantity = Math.max(0, parseInt(a.value) || 0);
 	k = parseInt(a.getAttribute("data-target"));
 	menus[k].quantity = quantity;
 	generate_html();
 }
 
 function updateCotisationInput(a){
-	quantity = parseInt(a.value);
+	quantity = Math.max(0, parseInt(a.value) || 0);
 	k = parseInt(a.getAttribute("data-target"));
 	cotisations[k].quantity = quantity;
 	generate_html();
 }
 
 function updateReloadInput(a){
-	quantity = parseInt(a.value);
+	quantity = Math.max(0, parseInt(a.value) || 0);
 	k = parseInt(a.getAttribute("data-target"));
 	reloads[k].quantity = quantity;
 	generate_html();
@@ -211,6 +220,8 @@ $(document).ready(function(){
 		$("#balance").html(balance + "€");
 		if(!is_adherent){
 			$(".cotisation-hidden").show();
+		}else{
+			$(".cotisation-hidden").hide();
 		}
 		updateTotal();
 	}).fail(function(){
@@ -224,6 +235,8 @@ $(document).ready(function(){
 	});
 
 	$(".pay_button").click(function(){
+		listPintes = [];
+		nbPintes = nb_pintes();
 		if(use_pinte_monitoring){
 			message = "Il reste " + nbPintes.toString() + " pintes à renseigner. Numéro de la pinte ?"
 			while(nbPintes > 0){

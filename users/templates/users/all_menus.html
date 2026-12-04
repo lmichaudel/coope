@@ -10,7 +10,7 @@
 {% block content %}
 <section id="first" class="main special">
 	<header class="major">
-		<h2>Consommations de menus (<a href="{% url 'profile:users' user.pk %}">{{user}}</a>)</h2>
+		<h2>Consommations de menus (<a href="{% url 'users:profile' user.pk %}">{{user}}</a>)</h2>
 	</header>
 	<section id="rechargements">
 		<div class="table-wrapper">
@@ -33,7 +33,7 @@
 						<td>{{m.amount}}</td>
 						<td>{{m.paymentMethod}}</td>
 						<td>{{m.date}}</td>
-						<td>{% if perms.gestion.delete_menuhistory %}<a href="{% url 'gestion:cancelMenu' m.pk %}" class="button small">Annuler</a>{% endif %}</td>
+						<td>{% if perms.gestion.delete_menuhistory %}<form method="post" action="{% url 'gestion:cancelMenu' m.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer l&#39;annulation ?&quot;)">{% csrf_token %}<button type="submit" class="button small">Annuler</button></form>{% endif %}</td>
 					</tr>
 					{%endfor%}
 				</tbody>

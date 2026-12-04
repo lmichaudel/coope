@@ -8,7 +8,7 @@ $(document).ready(function(){
             ok = new_stock == null || !(isNaN(parseInt(new_stock)));
         }
         if(new_stock != null){
-            $.get("/gestion/updateStock/" + pk, {"stock": new_stock}, function(data){
+            $.post("/gestion/updateStock/" + pk, {"stock": new_stock}, function(data){
                 $("#stock-"+pk).html(new_stock);
             });
         }

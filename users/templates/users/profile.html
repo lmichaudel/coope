@@ -2,7 +2,7 @@
 {% load static %}
 {% load users_extra %}
 {% block entete %}{% if self %}Mon Profil{% else %}Profil de {{user}}{% endif %}{%endblock%}
-{% block extra_script %}<script src="{% static 'jquery.js' %}"></script>{% endblock %}
+
 {% block navbar %}
 <ul>
 	<li><a href="#first">{% if self %}Mes informations {% else %} Informations {% endif %}</a>
@@ -63,9 +63,9 @@
 						<span class="tabulation"><a href="{% url 'users:editGroups' user.pk %}"><i class="fa fa-layer-group"></i> Changer les groupes</a></span>
 						{% endif %}
 						{% if perms.auth.change_user %}
-						<span class="tabulation"><a href="{% url 'users:switchActivateUser' user.pk %}"><i class="fa fa-check-circle"></i> {{ user.is_active | yesno:"Désa,A"}}ctiver</a></span>
+						<span class="tabulation"><form method="post" action="{% url 'users:switchActivateUser' user.pk %}" class="post-link">{% csrf_token %}<button type="submit" class="link-button"><i class="fa fa-check-circle"></i> {{ user.is_active | yesno:"Désa,A"}}ctiver</button></form></span>
 						{% endif %}
-						{% if perms.users.view_user %}
+						{% if perms.auth.view_user %}
 						<span class="tabulation"><a href="{% url 'users:genUserInfos' user.pk %}"><i class="fa fa-id-card"></i> Générer les informations</a></span>
 						{% endif %}
 					</li>
@@ -129,7 +129,7 @@
 						<td>{{c.amount}} €</td>
 						<td>{{c.paymentMethod}}</td>
 						<td>{{c.date}}</td>
-						<td>{% if perms.gestion.delete_consumptionhistory %}<a href="{% url 'gestion:cancelConsumption' c.pk %}" class="button small"><i class="fa fa-times"></i> Annuler</a>{% endif %}</td>
+						<td>{% if perms.gestion.delete_consumptionhistory %}<form method="post" action="{% url 'gestion:cancelConsumption' c.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer l&#39;annulation ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-times"></i> Annuler</button></form>{% endif %}</td>
 					</tr>
 					{%endfor%}
 				</tbody>
@@ -163,7 +163,7 @@
 						<td>{{m.amount}} €</td>
 						<td>{{m.paymentMethod}}</td>
 						<td>{{m.date}}</td>
-						<td>{% if perms.gestion.delete_menuhistory %}<a href="{% url 'gestion:cancelMenu' m.pk %}" class="button small"><i class="fa fa-times"></i> Annuler</a>{% endif %}</td>
+						<td>{% if perms.gestion.delete_menuhistory %}<form method="post" action="{% url 'gestion:cancelMenu' m.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer l&#39;annulation ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-times"></i> Annuler</button></form>{% endif %}</td>
 					</tr>
 					{%endfor%}
 				</tbody>
@@ -196,7 +196,7 @@
 						<td>{{reload.PaymentMethod}}</td>
 						<td>{{reload.date}}</td>
 						{% if perms.gestion.delete_reload %}
-						<th><a href="{% url 'gestion:cancelReload' reload.pk %}" class="button small"><i class="fa fa-times"></i> Annuler</a></th>
+						<th><form method="post" action="{% url 'gestion:cancelReload' reload.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer l&#39;annulation ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-times"></i> Annuler</button></form></th>
 						{% endif %}
 					</tr>
 					{% endfor %}
@@ -232,7 +232,7 @@
 						<td>{{cotisation.paymentDate}}</td>
 						<td>{{cotisation.paymentMethod}}</td>
 						<td>{{cotisation.endDate}}</td>
-						<td>{% if perms.users.delete_cotisationhistory %}<a class="button small" href="{% url 'users:deleteCotisationHistory' cotisation.pk %}"><i class="fa fa-trash"></i> Supprimer</a>{% endif %}</td>
+						<td>{% if perms.users.delete_cotisationhistory %}<form method="post" action="{% url 'users:deleteCotisationHistory' cotisation.pk %}" class="post-link" onsubmit="return confirm(&quot;Confirmer la suppression ?&quot;)">{% csrf_token %}<button type="submit" class="button small"><i class="fa fa-trash"></i> Supprimer</button></form>{% endif %}</td>
 					</tr>
 					{% endfor %}
 				</tbody>

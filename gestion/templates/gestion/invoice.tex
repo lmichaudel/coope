@@ -9,19 +9,19 @@
 \usepackage{fp}
 \usepackage{float}
 \usepackage{eurosym}
-\def\FactureDate        { {{- invoice_date -}} }
-\def\FactureNum			{ {{- invoice_number -}} }
+\def\FactureDate        { {{- invoice_date|latex_safe -}} }
+\def\FactureNum			{ {{- invoice_number|latex_safe -}} }
 \def\FactureAcquittee	{non}
-\def\FactureLieu	    { {{- invoice_place -}} }
-\def\FactureObjet	    { {{- invoice_object -}} }
+\def\FactureLieu	    { {{- invoice_place|latex_safe -}} }
+\def\FactureObjet	    { {{- invoice_object|latex_safe -}} }
 \def\FactureDescr	{
-{{- invoice_description -}}
+{{- invoice_description|latex_safe -}}
 }
 
-\def\ClientNom{ {{- client_name -}} }
+\def\ClientNom{ {{- client_name|latex_safe -}} }
 \def\ClientAdresse{
-    {{- client_address_first_line -}}\newline 
-	{{ client_address_second_line }}
+    {{- client_address_first_line|latex_safe -}}\newline 
+	{{ client_address_second_line|latex_safe }}
 }
 
 \geometry{verbose,tmargin=4em,bmargin=8em,lmargin=6em,rmargin=6em}
@@ -77,7 +77,7 @@ Facture FE\FactureNum
 		\textbf{Désignation ~~~~~~}	& \textbf{Prix unitaire}	& \textbf{Quantité}	& \textbf{Montant (EUR)}	\\
 		\hline
 		{% for product in products %}
-		{{- product.0 -}} & {{- product.1 -}} \euro{} & {{- product.2 -}} & {{- product.3 -}} \euro{}\\
+		{{- product.0|latex_safe -}} & {{- product.1 -}} \euro{} & {{- product.2 -}} & {{- product.3 -}} \euro{}\\
 		{% endfor %}
 		\hline
 		\textbf{Total HT}	& & & {{- total -}} \euro{}

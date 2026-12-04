@@ -5,7 +5,7 @@
 \usepackage[left=2cm,right=2cm,top=2cm,bottom=2cm]{geometry}
 \usepackage{tabularx}
 \usepackage{longtable}
-\usepackage{tabu}
+\usepackage{xltabular}
 \usepackage{fancyhdr}
 \usepackage{natbib}
 \usepackage{graphicx}
@@ -22,7 +22,7 @@
 \huge{Bulletin d'adhésion à l'association Coopé Technopôle Metz}
 \end{center}
 \vspace*{\baselineskip}
-Je soussigné(e), {{user.first_name}} {{user.last_name}},
+Je soussigné(e), {{user.first_name|latex_safe}} {{user.last_name|latex_safe}},
 \begin{itemize}
 \item atteste sur l'honneur que les informations fournies à l'association Coopé Technopôle Metz sont correctes et que je n'ai jamais été enregistré dans l'association sous un autre nom / pseudonyme
 \item joins l'association de mon plein gré
@@ -32,9 +32,9 @@ Je soussigné(e), {{user.first_name}} {{user.last_name}},
 \end{itemize}
 
 \begin{flushright}
-Fait à Metz, le {{user.date_joined.strftime('%d/%m/%Y')}}
+Fait à Metz, le {{(user.date_joined|localtime).strftime('%d/%m/%Y')}}
 \end{flushright}
-Ce bulletin a été validé électroniquement par {{user.first_name}} {{user.last_name}} le {{user.date_joined.strftime('%d/%m/%Y %H:%M:%S')}}, heure de Paris.
+Ce bulletin a été validé électroniquement par {{user.first_name|latex_safe}} {{user.last_name|latex_safe}} le {{(user.date_joined|localtime).strftime('%d/%m/%Y %H:%M:%S')}}, heure de Paris.
 
 \newpage
 
@@ -42,22 +42,22 @@ Ce bulletin a été validé électroniquement par {{user.first_name}} {{user.las
 \huge{Historique des cotisations à l'association}
 \end{center}
 \vspace*{\baselineskip}
-\begin{longtabu}{|c|X|X|X|X|X|}
+\begin{xltabular}{\linewidth}{|c|X|X|X|X|X|}
 \hline 
 \# & Date & Montant & Durée & Moyen de paiement & Date de fin\\ 
 \hline
 {% for cotisation in cotisations %}
-{{cotisation.pk}} & {{cotisation.paymentDate.strftime('%d/%M/%Y %H:%M')}} & {{cotisation.amount}} \euro{} & {{cotisation.duration}} jour(s)& {{cotisation.paymentMethod}} & {{cotisation.endDate.strftime('%d/%M/%Y %H:%M')}} \\ 
+{{cotisation.pk}} & {{(cotisation.paymentDate|localtime).strftime('%d/%m/%Y %H:%M')}} & {{cotisation.amount}} \euro{} & {{cotisation.duration}} jour(s)& {{cotisation.paymentMethod|latex_safe}} & {{(cotisation.endDate|localtime).strftime('%d/%m/%Y %H:%M')}} \\ 
 \hline
 {% endfor %}
-\end{longtabu}
+\end{xltabular}
 
 \newpage
 \begin{center}
 \huge{Attestation d'adhésion}
 \end{center}
 \vspace*{\baselineskip}
-Le comité de direction de la Coopé Technopôle Metz atteste avoir reçu les cotisations de la part de {{user.first_name}} {{user.last_name}}. {% if user.profile.is_adherent %}Le comité atteste aussi que {{user.first_name}} {{user.last_name}} est membre adhérent de l'association au {{now.strftime('%d/%m/%Y')}}.{% endif %}
+Le comité de direction de la Coopé Technopôle Metz atteste avoir reçu les cotisations de la part de {{user.first_name|latex_safe}} {{user.last_name|latex_safe}}. {% if user.profile.is_adherent %}Le comité atteste aussi que {{user.first_name|latex_safe}} {{user.last_name|latex_safe}} est membre adhérent de l'association au {{(now|localtime).strftime('%d/%m/%Y')}}.{% endif %}
 
 {% if user.is_staff %}
 \vspace*{\baselineskip}
