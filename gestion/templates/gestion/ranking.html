@@ -11,11 +11,11 @@
 	<header class="card-head"><div class="card-head__text"><h2>Plus gros consommateurs</h2><p>Classement selon le montant dépensé sur le compte.</p></div></header>
 	<ol class="action-list">
 		{% for customer in bestBuyers %}
-		<li><a href="{% url 'users:profile' customer.pk %}">
+		<li><div class="action-list__row">
 			<span class="action-list__icon"{% if forloop.counter <= 3 %} style="background:var(--brand)"{% endif %}>{% if forloop.counter == 1 %}🥇{% elif forloop.counter == 2 %}🥈{% elif forloop.counter == 3 %}🥉{% else %}{{ forloop.counter }}{% endif %}</span>
 			<span class="action-list__text">{{ customer.username }}</span>
 			<strong class="nowrap">{{ customer.profile.debit }} €</strong>
-		</a></li>
+		</div></li>
 		{% endfor %}
 	</ol>
 </section>
@@ -24,11 +24,11 @@
 	<header class="card-head"><div class="card-head__text"><h2>Plus gros buveurs</h2><p>Quantité d'alcool pur ingérée, en kilogrammes.</p></div></header>
 	<ol class="action-list">
 		{% for customer in bestDrinkers %}
-		<li><a href="{% url 'users:profile' customer.pk %}">
+		<li><div class="action-list__row">
 			<span class="action-list__icon"{% if forloop.counter <= 3 %} style="background:var(--brand)"{% endif %}>{% if forloop.counter == 1 %}🥇{% elif forloop.counter == 2 %}🥈{% elif forloop.counter == 3 %}🥉{% else %}{{ forloop.counter }}{% endif %}</span>
 			<span class="action-list__text">{{ customer.username }}</span>
 			<strong class="nowrap">{{ customer.profile.alcohol|floatformat:2 }} kg</strong>
-		</a></li>
+		</div></li>
 		{% endfor %}
 	</ol>
 </section>
@@ -43,11 +43,11 @@
 	{% if product_ranking %}
 	<ol class="action-list" style="margin-top:1rem">
 		{% for customer in product_ranking %}
-		<li><a href="{% url 'users:profile' customer.0.pk %}">
+		<li><div class="action-list__row">
 			<span class="action-list__icon"{% if forloop.counter <= 3 %} style="background:var(--brand)"{% endif %}>{% if forloop.counter == 1 %}🥇{% elif forloop.counter == 2 %}🥈{% elif forloop.counter == 3 %}🥉{% else %}{{ forloop.counter }}{% endif %}</span>
 			<span class="action-list__text">{{ customer.0.username }}</span>
 			<strong class="nowrap">{{ customer.1 }}</strong>
-		</a></li>
+		</div></li>
 		{% endfor %}
 	</ol>
 	{% endif %}

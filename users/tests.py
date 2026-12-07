@@ -124,3 +124,28 @@ class BoardFooterTests(CoopeTestCase):
         html = self.c.get(reverse("users:index")).content.decode()
         self.assertIn("<dt>Vice-président·e</dt><dd>Charlie</dd>", html)
         self.assertNotIn("<dt>Secrétaire</dt>", html)
+
+
+class AccessDeniedTests(CoopeTestCase):
+
+    def test_ranking_rows_are_not_links(self):
+        c = Client()
+        c.force_login(self.client_user)
+        html = c.get(reverse("gestion:ranking")).content.decode()
+        self.assertNotIn(reverse("users:profile", args=[self.barman.pk]), html)
+
+    def test_member_without_permission_gets_403_not_login_page(self):
+        # being sent to the login page while still logged in looked like being logged out
+        c = Client()
+        c.force_login(self.client_user)
+        self.assertEqual(c.get(reverse("users:profile", args=[self.barman.pk])).status_code, 403)
+        self.assertEqual(c.get(reverse("gestion:manage")).status_code, 403)
+        self.assertEqual(c.get(reverse("users:superusersIndex")).status_code, 403)
+        self.assertEqual(c.get(reverse("users:profile", args=[self.client_user.pk])).status_code, 200)
+
+    def test_anonymous_still_redirected_to_login(self):
+        response = Client().get(reverse("users:profile", args=[self.barman.pk]))
+        self.assertRedirects(response, reverse("users:login") + "?next=" + reverse("users:profile", args=[self.barman.pk]), fetch_redirect_response=False)
+
+    def test_login_page_has_footer(self):
+        self.assertIn("site-footer", Client().get(reverse("users:login")).content.decode())

@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.urls import reverse
 from django.http import HttpResponse, Http404
 from django.contrib.auth.models import User, Group
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.http import HttpResponseRedirect, QueryDict
 from django.db import transaction
@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 
 from django_tex.views import render_to_pdf
 from coopeV3.charts import pie_chart
-from coopeV3.acl import active_required, acl_or, admin_required, AutocompleteAccessMixin
+from coopeV3.acl import active_required, acl_or, admin_required, AutocompleteAccessMixin, permission_required
 
 import csv
 import json

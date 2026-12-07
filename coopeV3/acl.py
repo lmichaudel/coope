@@ -1,5 +1,6 @@
-from django.contrib.auth.decorators import user_passes_test
+from django.contrib.auth.decorators import user_passes_test, permission_required as django_permission_required
 from django.contrib.auth.models import User
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, get_object_or_404
 from django.http import HttpResponseForbidden
 from django.urls import reverse
@@ -7,17 +8,43 @@ from functools import wraps
 
 from preferences.models import GeneralPreferences
 
+def deny(request):
+    """
+    Refuse access: anonymous users are sent to the login page, logged-in users get a 403 page
+    (redirecting them to the login page looks like they were logged out).
+    """
+    if not request.user.is_authenticated:
+        return redirect(reverse('users:login') + '?next=' + request.path)
+    raise PermissionDenied
+
+def permission_required(perm):
+    """
+    Same as Django's ``permission_required``, but a logged-in user without the permission gets a
+    403 page instead of being sent back to the login page.
+    """
+    return django_permission_required(perm, raise_exception=True)
+
+def _test_required(test):
+    def decorator(view):
+        @wraps(view)
+        def wrapper(request, *args, **kwargs):
+            if test(request.user):
+                return view(request, *args, **kwargs)
+            return deny(request)
+        return wrapper
+    return decorator
+
 def admin_required(view):
     """
     Test if the user is staff.
     """
-    return user_passes_test(lambda u: u.is_staff)(view)
+    return _test_required(lambda u: u.is_staff)(view)
 
 def superuser_required(view):
     """
     Test if the user is superuser.
     """
-    return user_passes_test(lambda u: u.is_superuser)(view)
+    return _test_required(lambda u: u.is_superuser)(view)
 
 def self_or_has_perm(pkName, perm):
     """
@@ -30,7 +57,7 @@ def self_or_has_perm(pkName, perm):
             if(user == request.user or request.user.has_perm(perm)):
                 return view(request, *args, **kwargs)
             else:
-                return redirect(reverse('users:login'))
+                return deny(request)
         return wrapper
     return decorator
 
@@ -60,7 +87,7 @@ def acl_or(*perms):
             if can_pass:
                 return view(request, *args, **kwargs)
             else:
-                return redirect(reverse('users:login'))
+                return deny(request)
         return wrapper
     return decorator
 
@@ -77,7 +104,7 @@ def acl_and(*perms):
             if can_pass:
                 return view(request, *args, **kwargs)
             else:
-                return redirect(reverse('users:login'))
+                return deny(request)
         return wrapper
     return decorator
 

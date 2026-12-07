@@ -268,8 +268,8 @@ class ManagePageTests(CoopeTestCase):
         self.assertEqual(self.c.get(reverse("gestion:reloadsList")).status_code, 200)
 
     def test_reload_pages_require_their_permission(self):
-        self.assertEqual(self.c.get(reverse("gestion:reload")).status_code, 302)
-        self.assertEqual(self.c.get(reverse("gestion:reloadsList")).status_code, 302)
+        self.assertEqual(self.c.get(reverse("gestion:reload")).status_code, 403)
+        self.assertEqual(self.c.get(reverse("gestion:reloadsList")).status_code, 403)
 
     def test_reload_and_cancel_pages(self):
         give_perms(self.barman, "gestion.add_reload", "gestion.delete_reload")
@@ -408,7 +408,7 @@ class SalesStatsTests(CoopeTestCase):
         other = User.objects.create_user("other", password="other")
         c = Client()
         c.force_login(other)
-        self.assertEqual(c.get(self.url).status_code, 302)
+        self.assertEqual(c.get(self.url).status_code, 403)
 
     def test_today_by_default_counts_products_and_menus(self):
         self.order(order=[(self.soft, 3)])

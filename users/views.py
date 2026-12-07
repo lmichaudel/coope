@@ -13,7 +13,7 @@ from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import get_template
 from django.template import Context
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required
 from django.forms.models import model_to_dict
 from django.utils import timezone
 from django.conf import settings
@@ -30,7 +30,7 @@ import os
 
 from django_tex.views import render_to_pdf
 from coopeV3.charts import pie_chart
-from coopeV3.acl import admin_required, superuser_required, self_or_has_perm, active_required, acl_or, AutocompleteAccessMixin
+from coopeV3.acl import admin_required, superuser_required, self_or_has_perm, active_required, acl_or, AutocompleteAccessMixin, permission_required
 from .models import CotisationHistory, WhiteListHistory, School, BanishmentHistory
 from .forms import CreateUserForm, LoginForm, CreateGroupForm, EditGroupForm, SelectUserForm, GroupsEditForm, EditPasswordForm, addCotisationHistoryForm, addCotisationHistoryForm, addWhiteListHistoryForm, SelectNonAdminUserForm, SelectNonSuperUserForm, SchoolForm, ExportForm, addBanishmentHistoryForm
 from gestion.models import Reload, Consumption, ConsumptionHistory, MenuHistory

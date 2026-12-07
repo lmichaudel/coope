@@ -4,12 +4,12 @@ from django.views.decorators.http import require_POST
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.urls import reverse
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.forms.models import model_to_dict
 from django.db.models import ProtectedError
 
-from coopeV3.acl import active_required
+from coopeV3.acl import active_required, permission_required
 
 from .models import GeneralPreferences, Cotisation, PaymentMethod
 

@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block entete %}Accès refusé{% endblock %}
+{% block content %}
+<section class="card empty" style="max-width:640px; margin:1rem auto">
+	<i class="fa fa-lock"></i>
+	<h2>Accès refusé</h2>
+	<p>Vous êtes bien connecté·e, mais vous n'avez pas les droits pour voir cette page.</p>
+	<a class="btn btn-primary" href="{% url 'home' %}"><i class="fa fa-home"></i> Retour à l'accueil</a>
+</section>
+{% endblock %}
