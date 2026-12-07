@@ -11,6 +11,7 @@ Docs détaillées pour le dev :
 - [docs/dev/LOCAL_DEV.md](docs/dev/LOCAL_DEV.md) — environnement local, données de démo, comptes de test.
 - [docs/dev/KNOWN_ISSUES.md](docs/dev/KNOWN_ISSUES.md) — bugs et dette repérés (à traiter / ne pas réintroduire).
 - [docs/dev/UPGRADE_NOTES.md](docs/dev/UPGRADE_NOTES.md) — ce qui a changé lors du passage Django 2.1 → 6.1.
+- [docs/dev/DEPLOY_PROD.md](docs/dev/DEPLOY_PROD.md) — plan de mise en prod (sauvegardes, migration, retour arrière) ; fichiers dans `deploy/`.
 
 ## Commandes
 

@@ -35,8 +35,8 @@ class GeneralPreferencesForm(forms.ModelForm):
         exclude = ("home_text", "floating_buttons")
         widgets = {
             'active_message': forms.Textarea(attrs={'placeholder': 'Ce message s\'affichera si le site n\'est pas actif'}),
-            'president': forms.TextInput(attrs={'placeholder': 'Président'}),
-            'secretary': forms.TextInput(attrs={'placeholder': 'Secrétaire'}),
-            'treasurer': forms.TextInput(attrs={'placeholder': 'Trésorier'}),
-            'phoenixTM_responsible': forms.TextInput(attrs={'placeholder': 'Responsable Phœnix Technopôle Metz'})
+            'president': forms.TextInput(attrs={'placeholder': 'Nom'}),
+            'secretary': forms.TextInput(attrs={'placeholder': 'Nom'}),
+            'treasurer': forms.TextInput(attrs={'placeholder': 'Nom'}),
+            'phoenixTM_responsible': forms.TextInput(attrs={'placeholder': 'Nom'}),
         }

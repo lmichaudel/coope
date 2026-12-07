@@ -25,16 +25,7 @@
 - Nouvelles migrations django-simple-history : `gestion/0015`, `preferences/0021`, `users/0014`
   (index sur `history_date`, options Meta, FK historiques). Sans perte de données.
 
-## Déploiement en prod (à faire)
+## Déploiement en prod
 
-1. Python ≥ 3.12 sur le serveur, nouveau venv, `pip install -r requirements.txt`.
-2. Vérifier que `local_settings.py` définit `SECRET_KEY`, `DEBUG = False`, `ALLOWED_HOSTS`, `DATABASES`,
-   et l'email (`EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'` : le défaut est maintenant
-   la console).
-3. Si la base est PostgreSQL/MySQL : vérifier la compatibilité de version avec Django 6.1
-   (PostgreSQL ≥ 14, MariaDB ≥ 10.6, MySQL ≥ 8.0.11).
-4. **Sauvegarder la base**, puis `manage.py migrate` et `collectstatic`.
-5. Vérifier qu'une distribution TeX récente avec `xltabular` est installée pour les PDF.
-6. La migration `gestion/0016` repasse en « Galopin » les produits galopins créés à tort en « Demi ».
-7. `manage.js` a changé (jeton CSRF) : après `collectstatic`, forcer le rechargement (Ctrl+F5) sur les
-   postes du bar, sinon les commandes échouent en 403 avec l'ancien JS en cache.
+Voir [DEPLOY_PROD.md](DEPLOY_PROD.md) : état de la prod, sauvegardes, répétition sur une copie de la base
+et procédure de bascule / retour arrière.

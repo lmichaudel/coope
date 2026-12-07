@@ -4,36 +4,19 @@ from preferences.models import GeneralPreferences
 register = template.Library()
 
 @register.simple_tag
-def president():
+def board():
     """
-    A tag which returns :attr:`preferences.models.GeneralPreferences.president`.
+    A tag which returns the board members as ``(title, name)`` pairs, from
+    :class:`preferences.models.GeneralPreferences`. Empty positions are skipped.
     """
-    gp,_ = GeneralPreferences.objects.get_or_create(pk=1)
-    return gp.president
-
-@register.simple_tag
-def treasurer():
-    """
-    A tag which returns :attr:`preferences.models.GeneralPreferences.treasurer`.
-    """
-    gp,_ = GeneralPreferences.objects.get_or_create(pk=1)
-    return gp.treasurer
-
-@register.simple_tag
-def secretary():
-    """
-    A tag which returns :attr:`preferences.models.GeneralPreferences.secretary`.
-    """
-    gp,_ = GeneralPreferences.objects.get_or_create(pk=1)
-    return gp.secretary
-
-@register.simple_tag
-def phoenix():
-    """
-    A tag which returns :attr:`preferences.models.GeneralPreferences.phoenixTM_responsible`.
-    """
-    gp,_ = GeneralPreferences.objects.get_or_create(pk=1)
-    return gp.phoenixTM_responsible
+    gp, _ = GeneralPreferences.objects.get_or_create(pk=1)
+    members = [
+        (gp.president_title, gp.president),
+        (gp.treasurer_title, gp.treasurer),
+        (gp.secretary_title, gp.secretary),
+        (gp.phoenix_title, gp.phoenixTM_responsible),
+    ]
+    return [(title, name) for title, name in members if title or name]
 
 @register.simple_tag
 def logout_time():

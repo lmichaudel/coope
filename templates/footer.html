@@ -17,10 +17,9 @@
 	<section>
 		<h2>Bureau</h2>
 		<dl>
-			<div><dt>Président·e</dt><dd>{% president %}</dd></div>
-			<div><dt>Trésorier·ère</dt><dd>{% treasurer %}</dd></div>
-			<div><dt>Secrétaire</dt><dd>{% secretary %}</dd></div>
-			<div><dt>Responsable Phœnix</dt><dd>{% phoenix %}</dd></div>
+			{% board as members %}{% for title, name in members %}
+			<div><dt>{{ title }}</dt><dd>{{ name|default:"—" }}</dd></div>
+			{% endfor %}
 		</dl>
 	</section>
 </div>

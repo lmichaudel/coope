@@ -108,3 +108,19 @@ class UsersTests(CoopeTestCase):
         self.assertEqual(self.profile().username, "client")
         with self.assertRaises(AttributeError):
             self.profile().does_not_exist
+
+
+class BoardFooterTests(CoopeTestCase):
+
+    def test_footer_uses_inclusive_default_titles(self):
+        GeneralPreferences.objects.filter(pk=1).update(president="Alex", treasurer="Sam")
+        html = self.c.get(reverse("users:index")).content.decode()
+        self.assertIn("<dt>Président·e</dt><dd>Alex</dd>", html)
+        self.assertIn("<dt>Trésorier·ère</dt><dd>Sam</dd>", html)
+
+    def test_board_titles_are_editable_and_empty_positions_hidden(self):
+        GeneralPreferences.objects.filter(pk=1).update(
+            phoenix_title="Vice-président·e", phoenixTM_responsible="Charlie", secretary_title="", secretary="")
+        html = self.c.get(reverse("users:index")).content.decode()
+        self.assertIn("<dt>Vice-président·e</dt><dd>Charlie</dd>", html)
+        self.assertNotIn("<dt>Secrétaire</dt>", html)

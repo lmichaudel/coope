@@ -26,12 +26,22 @@
 	</section>
 
 	<section class="card" id="bureau">
-		<header class="card-head"><div class="card-head__text"><h2>Bureau</h2><p>Affiché en bas de chaque page.</p></div></header>
+		<header class="card-head"><div class="card-head__text"><h2>Bureau</h2><p>Affiché en bas de chaque page. Laisser un poste vide (intitulé et nom) pour le masquer.</p></div></header>
 		<div class="field-grid">
-			<div class="field"><label for="{{ form.president.id_for_label }}">Président·e</label>{{ form.president }}</div>
-			<div class="field"><label for="{{ form.treasurer.id_for_label }}">Trésorier·ère</label>{{ form.treasurer }}</div>
-			<div class="field"><label for="{{ form.secretary.id_for_label }}">Secrétaire</label>{{ form.secretary }}</div>
-			<div class="field"><label for="{{ form.phoenixTM_responsible.id_for_label }}">Responsable Phœnix Technopôle Metz</label>{{ form.phoenixTM_responsible }}</div>
+			<div class="field"><label for="{{ form.president_title.id_for_label }}">Intitulé</label>{{ form.president_title.errors }}{{ form.president_title }}</div>
+			<div class="field"><label for="{{ form.president.id_for_label }}">Nom</label>{{ form.president.errors }}{{ form.president }}</div>
+		</div>
+		<div class="field-grid">
+			<div class="field"><label for="{{ form.treasurer_title.id_for_label }}">Intitulé</label>{{ form.treasurer_title.errors }}{{ form.treasurer_title }}</div>
+			<div class="field"><label for="{{ form.treasurer.id_for_label }}">Nom</label>{{ form.treasurer.errors }}{{ form.treasurer }}</div>
+		</div>
+		<div class="field-grid">
+			<div class="field"><label for="{{ form.secretary_title.id_for_label }}">Intitulé</label>{{ form.secretary_title.errors }}{{ form.secretary_title }}</div>
+			<div class="field"><label for="{{ form.secretary.id_for_label }}">Nom</label>{{ form.secretary.errors }}{{ form.secretary }}</div>
+		</div>
+		<div class="field-grid">
+			<div class="field"><label for="{{ form.phoenix_title.id_for_label }}">Intitulé</label>{{ form.phoenix_title.errors }}{{ form.phoenix_title }}</div>
+			<div class="field"><label for="{{ form.phoenixTM_responsible.id_for_label }}">Nom</label>{{ form.phoenixTM_responsible.errors }}{{ form.phoenixTM_responsible }}</div>
 		</div>
 	</section>
 

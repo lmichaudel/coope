@@ -1,0 +1,16 @@
+# /etc/systemd/system/coope-gunicorn.service
+[Unit]
+Description=Coopé Technopôle Metz (gunicorn)
+After=network.target mariadb.service
+
+[Service]
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/coopeV4
+ExecStart=/var/www/coopeV4/venv/bin/gunicorn coopeV3.wsgi:application \
+    --bind 127.0.0.1:8001 --workers 3 --timeout 120 --max-requests 1000 \
+    --access-logfile - --error-logfile -
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

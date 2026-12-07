@@ -57,11 +57,27 @@ class GeneralPreferences(models.Model):
     """
     Message displayed on the :func:`~preferences.views.inactive`
     """
-    president = models.CharField(max_length=255, blank=True, verbose_name="Président")
+    president_title = models.CharField(max_length=100, blank=True, default="Président·e", verbose_name="Intitulé du poste 1")
+    """
+    Title displayed in the footer for :attr:`president`.
+    """
+    treasurer_title = models.CharField(max_length=100, blank=True, default="Trésorier·ère", verbose_name="Intitulé du poste 2")
+    """
+    Title displayed in the footer for :attr:`treasurer`.
+    """
+    secretary_title = models.CharField(max_length=100, blank=True, default="Secrétaire", verbose_name="Intitulé du poste 3")
+    """
+    Title displayed in the footer for :attr:`secretary`.
+    """
+    phoenix_title = models.CharField(max_length=100, blank=True, default="Responsable Phœnix", verbose_name="Intitulé du poste 4")
+    """
+    Title displayed in the footer for :attr:`phoenixTM_responsible`.
+    """
+    president = models.CharField(max_length=255, blank=True, verbose_name="Président·e")
     """
     The name of the president
     """
-    treasurer = models.CharField(max_length=255, blank=True, verbose_name="Trésorier")
+    treasurer = models.CharField(max_length=255, blank=True, verbose_name="Trésorier·ère")
     """
     The name of the treasurer
     """
@@ -69,7 +85,7 @@ class GeneralPreferences(models.Model):
     """
     The name of the secretary
     """
-    phoenixTM_responsible = models.CharField(max_length=255, blank=True, verbose_name="Responsable Phœnix Technopôle Metz")
+    phoenixTM_responsible = models.CharField(max_length=255, blank=True, verbose_name="Responsable Phœnix")
     """
     The name of the people in charge of the club
     """
