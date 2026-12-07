@@ -26,6 +26,14 @@ make test        # tests Django (gestion/tests.py, users/tests.py)
 Le venv est `./venv` ; toujours lancer via `./venv/bin/python manage.py …`.
 Le `pip.conf` global de l'utilisateur force `user = true` : préfixer les `pip install` par `PIP_USER=0`.
 
+## Déployer en prod
+
+« Corrige X et déploie » : test + `make test` + `make check`, incrémenter le `?v=` des statiques modifiés,
+commit et push sur `master`, puis `deploy/deploy.sh` (sauvegarde de la base, pull, collectstatic,
+redémarrage, contrôle). Le script refuse s'il reste des migrations : les relire puis `--migrate`.
+Détails et retour arrière : [docs/dev/DEPLOY_PROD.md](docs/dev/DEPLOY_PROD.md) § « Déploiement courant ».
+Ne jamais déployer sans sauvegarde : il y a de l'argent sur les comptes.
+
 ## Stack
 
 - Django 6.1, SQLite en local (prod : via `coopeV3/local_settings.py`, gitignoré).

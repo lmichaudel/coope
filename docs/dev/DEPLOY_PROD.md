@@ -4,6 +4,32 @@ Plan pour passer la prod (`coope.rezo-rm.fr`, VM `letavernier`, 10.70.0.61) de l
 (commit `3f970fe`, Django 2.1) à `master`. **Il y a de l'argent sur les comptes : on ne touche à la base
 qu'après une sauvegarde vérifiée, et on compare les empreintes avant/après.**
 
+## Déploiement courant (« corrige X et déploie »)
+
+Depuis le 07/12/2026 la prod tourne sur `master` (`/var/www/coopeV4`). Pour livrer un correctif :
+
+1. Corriger, ajouter un test, puis `make test` et `make check` doivent passer.
+2. Si un fichier statique a changé (`staticfiles/*.js`, `staticfiles/css/*.css`), incrémenter son `?v=`
+   dans le template qui l'inclut (`templates/base.html`, `gestion/templates/gestion/manage.html`…),
+   sinon les téléphones gardent l'ancienne version en cache.
+3. Commit sur `master` et `git push origin master` (pas de branche ni de PR).
+4. `deploy/deploy.sh` depuis la machine de dev (clé SSH `~/.ssh/rezo/id_ed25519`, compte sudo sur
+   10.70.0.61). Le script refuse si le dépôt local n'est pas identique à `origin/master`, puis sur le
+   serveur : sauvegarde de la base (`/usr/local/sbin/coope-backup`, dans `/var/backups/coope/daily`),
+   `git pull --ff-only`, vérification des migrations, `collectstatic`, redémarrage de
+   `coope-gunicorn`, contrôle que `/users/login` répond 200. Il affiche le commit précédent pour un
+   retour arrière.
+5. Migrations : le script s'arrête (et remet le code précédent) s'il en reste à appliquer. Relire la
+   migration (données d'argent : `Profile.credit/debit`, historiques), puis `deploy/deploy.sh --migrate`,
+   qui sauvegarde avant d'appliquer. Pour une migration lourde ou risquée, suivre plutôt la démarche
+   de la bascule ci-dessous (répétition sur une copie, empreintes avant/après).
+6. Vérifier sur `https://coope.rezo-rm.fr` (et sur téléphone pour le front).
+
+Retour arrière : sans migration, `cd /var/www/coopeV4 && sudo -u www-data git reset --hard <commit
+précédent> && sudo systemctl restart coope-gunicorn` (+ `collectstatic`). Avec migration, restaurer
+aussi la sauvegarde prise juste avant (`zcat /var/backups/coope/daily/<fichier>.sql.gz | sudo mysql`),
+bar fermé.
+
 ## Mise en prod effectuée le 07/12/2026 (16:33–16:36)
 
 Faite directement, sans préprod publique : répétition sur une copie de la base **sur le serveur**
