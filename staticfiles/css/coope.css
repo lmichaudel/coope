@@ -547,7 +547,7 @@ td.actions .btn + .btn, td.actions form + .btn, td.actions .btn + form, td.actio
 .pos-section > h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin: 0 .25rem .6rem; }
 .pos-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
 .pos-item {
-	position: relative;
+	position: relative; isolation: isolate;
 	display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: .35rem;
 	min-height: 78px; padding: .7rem .75rem; text-align: left; white-space: normal;
 	background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
@@ -556,10 +556,12 @@ td.actions .btn + .btn, td.actions form + .btn, td.actions .btn + form, td.actio
 .pos-item:hover { background: var(--surface); border-color: #c9c9d1; }
 .pos-item:active { transform: scale(.97); background: var(--surface-2); }
 .pos-item__price { font-weight: 600; font-size: .85rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.pos-item__flag { position: absolute; top: 8px; right: 9px; font-size: .8rem; }
+.pos-item__flag { position: absolute; top: 8px; right: 9px; z-index: 0; font-size: .8rem; }
+/* a long name may run over the flag: the text stays on top */
+.pos-item > span { position: relative; z-index: 1; }
 .pos-adh { color: #b58500; }
 .pos-item__count {
-	position: absolute; top: -7px; right: -7px; min-width: 24px; height: 24px; padding: 0 6px;
+	position: absolute; top: -7px; right: -7px; z-index: 2; min-width: 24px; height: 24px; padding: 0 6px;
 	border-radius: 999px; background: var(--ink); color: #fff; font-size: .75rem; font-weight: 700;
 	display: inline-flex; align-items: center; justify-content: center;
 }
