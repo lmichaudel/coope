@@ -63,7 +63,8 @@
 				<div class="cart__count" id="cart-count">Panier vide</div>
 				<div class="cart__total" id="cart-total">0,00 €</div>
 			</div>
-			<button type="button" class="btn btn-primary cart__toggle" id="cart-toggle" aria-expanded="false"><span>Commande</span> <i class="fa fa-chevron-up"></i></button>
+			<button type="button" class="btn cart__toggle" id="cart-toggle" aria-expanded="false" aria-label="Détail de la commande"><i class="fa fa-chevron-up"></i></button>
+			{% if account_method %}<button type="button" class="btn btn-primary cart__validate" id="cart-validate" disabled><i class="fa fa-check"></i> Valider</button>{% endif %}
 		</div>
 		<div class="cart__body">
 			<ul class="cart__lines" id="cart-lines"></ul>
@@ -119,5 +120,5 @@
 		}
 	};
 </script>
-<script src="{% static 'manage.js' %}?v=3.17.0"></script>
+<script src="{% static 'manage.js' %}?v=3.18.0"></script>
 {% endblock %}

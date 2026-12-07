@@ -109,6 +109,8 @@
 		}
 		$("#cart-missing").prop("hidden", lack === 0).find("b").text(euros(lack));
 		$("#confirm").prop("disabled", sending || (!all.length && !state.reload) || lack > 0);
+		// the bar button stays usable when the balance is short: it opens the detail to add a reload
+		$("#cart-validate").prop("disabled", sending || (!all.length && !state.reload));
 		// quantity badges on the product buttons
 		$(".pos-item__count").remove();
 		[["product", state.products], ["menu", state.menus], ["cotisation", state.cotisations]].forEach(function (pair) {
@@ -215,22 +217,28 @@
 	});
 
 	// ------------------------------------------------------------------ cart sheet (phones)
-	$("#cart-bar").on("click", function () {
-		if (window.matchMedia("(min-width: 900px)").matches) { return; }
-		var open = !$("#cart").hasClass("is-open");
+	function isPhone() {
+		return !window.matchMedia("(min-width: 900px)").matches;
+	}
+	function openSheet(open) {
 		$("#cart").toggleClass("is-open", open);
-		$("#cart-toggle").attr("aria-expanded", open).find("span").text(open ? "Fermer" : "Commande");
+		$("#cart-toggle").attr("aria-expanded", open);
+	}
+	// a tap on the bar (outside « Valider ») or on the arrow shows / hides the detail
+	$("#cart-bar").on("click", function (e) {
+		if (!isPhone() || $(e.target).closest("#cart-validate").length) { return; }
+		openSheet(!$("#cart").hasClass("is-open"));
 	});
 	$("#cart-clear").on("click", function () {
 		if ((lines().length || state.reload) && window.confirm("Vider la commande en cours ?")) { clearCart(); }
 	});
 
 	// ------------------------------------------------------------------ confirmation
-	$("#confirm").on("click", function () {
+	function confirmOrder() {
 		if (sending) { return; }
 		if (!state.userId) {
 			toast("Choisissez d'abord un client.", "error");
-			$("#cart").removeClass("is-open");
+			openSheet(false);
 			$("html, body").animate({scrollTop: 0}, 200);
 			$("#id_client").select2("open");
 			return;
@@ -241,10 +249,13 @@
 		}
 		if (missing() > 0) {
 			toast("Solde insuffisant : il manque " + euros(missing()) + ". Ajoutez un rechargement.", "error");
+			openSheet(true);
+			showReload(true);
 			return;
 		}
 		send();
-	});
+	}
+	$("#confirm, #cart-validate").on("click", confirmOrder);
 
 	function setSending(value) {
 		sending = value;

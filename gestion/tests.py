@@ -527,3 +527,9 @@ class BestSellersTests(CoopeTestCase):
 
     def test_no_section_without_sales(self):
         self.assertNotContains(self.c.get(reverse("gestion:manage")), "pos-best-sellers")
+
+    def test_cart_bar_has_validate_button_and_detail_toggle(self):
+        response = self.c.get(reverse("gestion:manage"))
+        self.assertContains(response, 'id="cart-validate"')
+        self.assertContains(response, 'id="cart-toggle"')
+        self.assertNotContains(response, "> Commande<")

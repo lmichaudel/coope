@@ -582,7 +582,12 @@ td.actions .btn + .btn, td.actions form + .btn, td.actions .btn + form, td.actio
 .cart__total { font-size: 1.3rem; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .cart__body { display: none; overflow-y: auto; padding: 0 .9rem .9rem; border-top: 1px solid var(--line); }
 .cart.is-open .cart__body { display: block; }
-.cart.is-open .cart__toggle { display: none; }
+.cart__toggle { flex: none; width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.cart__toggle i { transition: transform .2s ease; }
+.cart.is-open .cart__toggle i { transform: rotate(180deg); }
+.cart__validate { flex: none; min-height: 48px; padding: 0 1.25rem; font-size: 1.05rem; }
+/* on phones « Valider » lives in the bar: no second button at the bottom of the detail */
+.cart #confirm { display: none; }
 .cart__lines { list-style: none; margin: 0; padding: 0; }
 .cart__line { display: flex; align-items: center; gap: .6rem; padding: .65rem 0; border-bottom: 1px solid var(--line); }
 .cart__line-name { flex: 1; min-width: 0; font-weight: 600; }
@@ -654,7 +659,8 @@ body.has-cart .bottom-nav { box-shadow: none; }
 		border: 0; border-radius: var(--radius); box-shadow: var(--shadow);
 		max-height: calc(100vh - var(--appbar-h) - 2rem);
 	}
-	.cart__grip, .cart__toggle { display: none; }
+	.cart__grip, .cart__toggle, .cart__validate { display: none; }
+	.cart #confirm { display: flex; }
 	.cart__bar { cursor: default; }
 	.cart__body { display: block; }
 	body.has-cart .page { padding-bottom: 3rem; }

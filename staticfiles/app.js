@@ -66,7 +66,10 @@
 						links.forEach(function (a) { a.classList.remove("is-active"); });
 						var link = byId[entry.target.id];
 						link.classList.add("is-active");
-						link.scrollIntoView({block: "nearest", inline: "center"});
+						// scroll the tab bar only: scrollIntoView() also touches the page scroll and, on
+						// phones, cuts the momentum each time a new section shows up (stutter)
+						var left = link.offsetLeft - (subnav.clientWidth - link.offsetWidth) / 2;
+						subnav.scrollTo({left: Math.max(0, left), behavior: "smooth"});
 					}
 				});
 			}, {rootMargin: "-40% 0px -55% 0px"});
@@ -114,5 +117,33 @@
 			) || document.querySelector(".select2-container--open .select2-search__field");
 			if (field) { field.focus(); }
 		});
+		// On touch screens Select2 opens on the synthesized ``mousedown``, whose default action then
+		// focuses the tapped ``.select2-selection`` and steals the focus from the search field (no
+		// keyboard). Open it ourselves on ``touchend`` instead, cancelling the synthesized mouse events:
+		// the open (and the focus above) then happen synchronously inside the tap.
+		var touch = null;
+		document.addEventListener("touchstart", function (e) {
+			var t = e.touches[0];
+			touch = e.touches.length === 1 && e.target.closest(".select2-selection") ? {x: t.clientX, y: t.clientY} : null;
+		}, {passive: true});
+		document.addEventListener("touchend", function (e) {
+			var selection = touch && e.target.closest(".select2-selection");
+			var start = touch;
+			touch = null;
+			if (!selection) { return; }
+			var t = e.changedTouches[0];
+			if (Math.abs(t.clientX - start.x) > 10 || Math.abs(t.clientY - start.y) > 10) { return; }  // scroll
+			if (e.target.closest(".select2-selection__clear, .select2-selection__choice__remove")) { return; }
+			var container = selection.closest(".select2-container");
+			var $select = window.jQuery(container).prev("select");
+			if (!$select.length || !$select.data("select2") || $select.prop("disabled")) { return; }
+			e.preventDefault();
+			// The cancelled mousedown is what makes Select2 close the other open dropdowns.
+			document.querySelectorAll(".select2-container--open").forEach(function (other) {
+				var $other = window.jQuery(other).prev("select");
+				if (other !== container && $other.data("select2")) { $other.select2("close"); }
+			});
+			$select.select2(container.classList.contains("select2-container--open") ? "close" : "open");
+		}, {passive: false});
 	}
 })();
