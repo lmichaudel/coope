@@ -57,10 +57,6 @@ class GeneralPreferences(models.Model):
     """
     Message displayed on the :func:`~preferences.views.inactive`
     """
-    global_message = models.TextField(blank=True, verbose_name="Message global")
-    """
-    List of messages, separated by a carriage return. One will be chosen randomly at each request on displayed in the header
-    """
     president = models.CharField(max_length=255, blank=True, verbose_name="Président")
     """
     The name of the president

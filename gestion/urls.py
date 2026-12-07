@@ -6,6 +6,7 @@ app_name="gestion"
 urlpatterns = [
     path('manage', views.manage, name="manage"),
     path('reload', views.reload, name="reload"),
+    path('reloads', views.reloads_list, name="reloadsList"),
     path('productsIndex', views.productsIndex, name="productsIndex"),
     path('productsList', views.productsList, name="productsList"),
     path('addProduct', views.addProduct, name="addProduct"),

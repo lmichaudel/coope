@@ -3,6 +3,10 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<meta name="description" content="Site de gestion de la Coopé Technopôle Metz, le bar associatif de la résidence Édouard Branly : caisse, comptes, adhésions et cotisations.">
+		<meta name="author" content="Coopé Technopôle Metz">
+		<meta name="application-name" content="Coopé">
+		<meta name="apple-mobile-web-app-title" content="Coopé">
 		<meta name="theme-color" content="#121216">
 		<meta name="apple-mobile-web-app-capable" content="yes">
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -11,7 +15,7 @@
 		<link rel="icon" sizes="32x32" href="{% static 'favicon32.ico' %}" type="image/x-icon">
 		<link rel="icon" sizes="96x96" href="{% static 'favicon96.ico' %}" type="image/x-icon">
 		<link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.6.3/css/all.css" integrity="sha384-UHRtZLI+pbxtHCWp1t77Bi1L4ZtiqrqD80Kn4Z8NTSRyMA2Fd33n5dQ8lWUE00s/" crossorigin="anonymous">
-		<link rel="stylesheet" href="{% static 'css/coope.css' %}?v=3.16.0">
+		<link rel="stylesheet" href="{% static 'css/coope.css' %}?v=3.17.0">
 		{% block extra_css %}{% endblock %}
 		<script src="{% static 'admin/js/vendor/jquery/jquery.min.js' %}"></script>
 		<script>
@@ -69,7 +73,7 @@
 
 		{% if request.user.is_authenticated %}
 		<nav class="bottom-nav" aria-label="Navigation rapide">
-			{% if perms.gestion.add_consumptionhistory or perms.gestion.add_reload or perms.gestion.delete_reload %}
+			{% if perms.gestion.add_consumptionhistory %}
 			<a href="{% url 'gestion:manage' %}" data-nav><i class="fa fa-cash-register"></i>Caisse</a>
 			{% endif %}
 			<button type="button" data-search-toggle><i class="fa fa-search"></i>Rechercher</button>
@@ -87,7 +91,7 @@
 		</script>
 		{% endif %}
 		<div class="toast-zone" id="toast-zone" aria-live="polite"></div>
-		<script src="{% static 'app.js' %}?v=3.16.0"></script>
+		<script src="{% static 'app.js' %}?v=3.17.0"></script>
 		{% block end_script %}{% endblock %}
 	</body>
 </html>

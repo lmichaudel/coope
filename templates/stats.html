@@ -14,7 +14,6 @@
 		<div><dt>Somme de tous les soldes</dt><dd>{{ sum_balance }} €</dd></div>
 		<div><dt>Admins</dt><dd>{{ admins.count }}</dd></div>
 		<div><dt>Superusers</dt><dd>{{ superusers.count }}</dd></div>
-		<div><dt>Citations du jour</dt><dd>{{ nb_quotes }}</dd></div>
 		<div><dt>Groupes</dt><dd>{{ groups.count }}</dd></div>
 		{% for group in groups %}
 		<div><dt>Membres du groupe {{ group }}</dt><dd>{{ group.user_set.count }}</dd></div>

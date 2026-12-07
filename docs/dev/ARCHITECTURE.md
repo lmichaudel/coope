@@ -4,7 +4,7 @@
 
 | Chemin | Rôle |
 |---|---|
-| `coopeV3/` | Projet Django : settings, urls racine, vues transverses (home, about, stats, wall of fame, coope-runner), `acl.py` (décorateurs de droits), templatetags `vip` (président, messages globaux, documents), commandes `gencontributors` et `seed_demo`. |
+| `coopeV3/` | Projet Django : settings, urls racine, vues transverses (home, about, stats, wall of fame, coope-runner), `acl.py` (décorateurs de droits), templatetags `vip` (bureau, documents), commandes `gencontributors` et `seed_demo`. La page À propos lit les contributeurs et la date de dernière mise à jour dans git (`.mailmap` fusionne les identités), sinon dans `contributors.txt` (`gencontributors`). |
 | `gestion/` | Cœur caisse : produits, catégories, menus, commandes, rechargements (et leur annulation), relevés et factures PDF, statistiques de ventes (`stats.py`, vue `salesStats`, perm `gestion.view_consumptionhistory`). `views.py` ≈ 1400 lignes. |
 | `users/` | Utilisateurs (modèle `User` de Django + `Profile`), écoles, cotisations, accès gracieux, bannissements, groupes/droits, export CSV, bulletin d'adhésion PDF. |
 | `preferences/` | `GeneralPreferences` (singleton pk=1), moyens de paiement, types de cotisation, répartitions, propositions d'amélioration. |
@@ -46,7 +46,7 @@ Le solde n'est **pas recalculé** depuis l'historique : ce sont des compteurs su
 | Opération | Effets |
 |---|---|
 | Rechargement (`gestion:reload` ou dans `order`) | `Reload` + `profile.credit += montant` |
-| Annulation de rechargement (onglet de la caisse ou profil) | `Reload` supprimé + `profile.credit -= montant` (refusé si le solde deviendrait négatif) |
+| Annulation de rechargement (page « Annuler un rechargement » ou profil) | `Reload` supprimé + `profile.credit -= montant` (refusé si le solde deviendrait négatif) |
 | Vente produit (`gestion:order`) | `ConsumptionHistory` + `Consumption.quantity +=` + `profile.alcohol +=` + `debit +=` si `affect_balance` (sinon rien sur le profil) |
 | Vente menu | `MenuHistory` + idem pour chaque article |
 | Cotisation | `CotisationHistory` + `cotisationEnd` prolongée + `debit` si payée sur le compte (sinon seulement l'historique) |
@@ -90,8 +90,9 @@ Interface « mobile first » (refonte 2026), sans framework CSS :
 - Les selects d'autocomplétion utilisent DAL (`autocomplete.ModelSelect2(url=…)`) ; les vues
   `*Autocomplete` sont dans `gestion/views.py` et `users/views.py`. Inclure `{{ form.media }}` une seule
   fois par page (additionner les `Media` si plusieurs formulaires, cf. `manage`).
-- Caisse : trois onglets (`data-pos-tab` / `data-pos-panel`, toujours ouverte sur Commande) : Commande,
-  Recharger un compte, Annuler un rechargement (30 derniers). Pas de barre de catégories.
+- Caisse : uniquement la commande (perm `add_consumptionhistory`), sans barre de catégories. « Recharger un compte »
+  (`gestion:reload`, perm `add_reload`) et « Annuler un rechargement » (`gestion:reloadsList`, 30 derniers,
+  perm `delete_reload`) sont des pages à part, dans le tiroir (groupe Bar).
   La vue `manage` construit des `sections` d'articles rendus par `gestion/pos_item.html`
   (`data-kind`, `data-pk`, `data-amount`…). `staticfiles/manage.js` gère le panier, la modale de quantité
   (1 par défaut), le rechargement optionnel replié, puis POST `order` ; une réponse commençant par « Impossible » est affichée

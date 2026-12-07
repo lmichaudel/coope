@@ -111,9 +111,6 @@ class Command(BaseCommand):
         GeneralPreferences.objects.update_or_create(pk=1, defaults=dict(
             is_active=True,
             active_message="Le site est en maintenance, revenez plus tard.",
-            global_message="Bienvenue à la Coopé (version de démo) !\n"
-                           "Ceci est une base de test, rien n'est réel.\n"
-                           "L'abus d'alcool est dangereux pour la santé.",
             president="Ada Admin",
             treasurer="Bérénice Bureau",
             secretary="Bob Barman",

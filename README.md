@@ -1,4 +1,7 @@
-# CoopeV3 by Nanoy
+# Coopé Technopôle Metz — site de gestion
+
+Logiciel de gestion du bar associatif de la Coopé Technopôle Metz (caisse, comptes, adhérents, cotisations,
+produits et menus), maintenu par la Coopé. Basé sur CoopeV3 de Yoann Pietri.
 
 ## Développement local
 
@@ -11,7 +14,7 @@ make run       # http://127.0.0.1:8000 — login admin / admin (voir docs/dev/LO
 ## Installation 
 Pour installer le projet : 
 ```
-git clone https://gitlab.rezometz.org/coope/coopeV3.git
+git clone https://github.com/lmichaudel/coope.git
 ```
 Il faut ensuite créer un environnement virtuel associé à ce projet (si le dossier de l'env se trouve dans le dossier du projet, appelez le venv).
 Installer ensuite toutes les dépendances du projet : 

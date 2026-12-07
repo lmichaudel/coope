@@ -1,0 +1,5 @@
+# Merge the different identities of a same contributor (used by git shortlog and the "À propos" page)
+Yoann Pietri <me@nanoy.fr>
+Yoann Pietri <me@nanoy.fr> <yoann.pietri@supelec.fr>
+Yoann Pietri <me@nanoy.fr> <pietri.yoann@gmail.com>
+Yoann Pietri <me@nanoy.fr> <46190446+nanoy42@users.noreply.github.com>

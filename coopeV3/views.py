@@ -1,4 +1,7 @@
 import os
+import subprocess
+from datetime import date
+from functools import lru_cache
 
 from django.shortcuts import redirect, render, get_object_or_404
 from django.urls import reverse
@@ -6,7 +9,7 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User, Group
 
-from preferences.models import GeneralPreferences, PaymentMethod, Cotisation
+from preferences.models import PaymentMethod, Cotisation
 from gestion.models import ConsumptionHistory, Category, Product, Menu
 from users.models import School, Profile
 
@@ -19,8 +22,10 @@ def home(request):
     their profile, anonymous visitors on the login page.
     """
     if request.user.is_authenticated:
-        if any(request.user.has_perm(perm) for perm in ('gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.delete_reload')):
+        if request.user.has_perm('gestion.add_consumptionhistory'):
             return redirect(reverse('gestion:manage'))
+        if request.user.has_perm('gestion.add_reload'):
+            return redirect(reverse('gestion:reload'))
         return redirect(reverse('users:profile', kwargs={'pk': request.user.pk}))
     return redirect(reverse('users:login'))
 
@@ -31,22 +36,54 @@ def coope_runner(request):
     return render(request, "coope-runner.html")
 
 
+def _git(*args):
+    """
+    Run a git command in the project directory and return its output, or ``None`` if git or the repository is missing.
+    """
+    try:
+        return subprocess.run(["git", "-C", str(settings.BASE_DIR), *args], capture_output=True, text=True, check=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+@lru_cache(maxsize=1)
+def project_info():
+    """
+    Contributors (``[(name, commits)]``) and date of the last update of the project. Read from git when the
+    repository is available (so it is always up to date), else from ``contributors.txt``
+    (``manage.py gencontributors``). Computed once per process.
+    """
+    contributors, last_update = [], None
+    output = _git("shortlog", "-sn", "HEAD")
+    if output:
+        for line in output.splitlines():
+            count, name = line.strip().split("\t", 1)
+            contributors.append((name, int(count)))
+    else:
+        try:
+            with open(settings.BASE_DIR / "contributors.txt", "r") as f:
+                for line in f:
+                    if "(" in line:
+                        contributors.append((line[:line.rfind("(")].strip(), int(line[line.rfind("(") + 1:line.rfind(")")])))
+        except (OSError, ValueError):
+            pass
+    output = _git("log", "-1", "--format=%cs")
+    if output:
+        try:
+            last_update = date.fromisoformat(output.strip())
+        except ValueError:
+            pass
+    return contributors, last_update
+
+
 def about(request):
     """
     A page about the project
     """
-    contributors = []
-    try:
-        with open(settings.BASE_DIR / "contributors.txt", "r") as f:
-            for line in f:
-                contributors.append((line[:line.find('(')], int(line[(line.find('(') + 1):line.find(')')])))
-    except:
-        pass
-    license = []
+    contributors, last_update = project_info()
     with open(settings.BASE_DIR / "LICENSE", "r") as f:
-        for line in f:
-            license.append(line)
-    return render(request, "about.html", {"contributors": contributors, "license": license})
+        license = f.readlines()
+    return render(request, "about.html", {"contributors": contributors, "last_update": last_update, "license": license})
 
 @active_required
 @login_required
@@ -68,8 +105,6 @@ def stats(request):
     menus = Menu.objects.all()
     payment_methods = PaymentMethod.objects.all()
     cotisations = Cotisation.objects.all()
-    gp,_ = GeneralPreferences.objects.get_or_create(pk=1)
-    nb_quotes = len(gp.global_message.split("\n"))
     return render(request, "stats.html", {
         "users": users,
         "adherents": adherents,
@@ -87,7 +122,6 @@ def stats(request):
         "menus": menus,
         "payment_methods": payment_methods,
         "cotisations": cotisations,
-        "nb_quotes": nb_quotes,
     })
 
 def wall_of_fame(request, pk):

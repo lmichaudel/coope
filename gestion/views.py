@@ -33,7 +33,7 @@ from .stats import compute_sales_stats, StatsError
 
 @active_required
 @login_required
-@acl_or('gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.delete_reload')
+@permission_required('gestion.add_consumptionhistory')
 def manage(request):
     """
     Displays the manage view (cash register).
@@ -41,7 +41,6 @@ def manage(request):
     gp, _ = GeneralPreferences.objects.get_or_create(pk=1)
     pay_buttons = PaymentMethod.objects.filter(is_active=True)
     gestion_form = GestionForm(request.POST or None)
-    reload_form = ReloadForm(request.POST or None)
 
     def product_item(product):
         return {
@@ -70,10 +69,7 @@ def manage(request):
     } for c in Cotisation.objects.all()]
     return render(request, "gestion/manage.html", {
         "gestion_form": gestion_form,
-        "reload_form": reload_form,
-        "forms_media": gestion_form.media + reload_form.media,
-        "last_reloads": Reload.objects.select_related("customer", "PaymentMethod", "coopeman").order_by("-date")[:30]
-            if request.user.has_perm("gestion.delete_reload") else [],
+        "forms_media": gestion_form.media,
         "sections": sections,
         "cotisation_items": cotisation_items,
         # everything is charged to the account; an optional reload (cash, Lydia…) is added to the same order
@@ -258,16 +254,15 @@ def order(request):
     except OrderError as e:
         return HttpResponse("Impossible d'effectuer la transaction : " + str(e))
 
-@require_POST
 @active_required
 @login_required
 @permission_required('gestion.add_reload')
 def reload(request):
     """
-    Displays a :class:`Reload form <gestion.forms.reloadForm>`.
+    Displays a :class:`Reload form <gestion.forms.reloadForm>` to credit an account without an order.
     """
-    reload_form = ReloadForm(request.POST)
-    if reload_form.is_valid():
+    reload_form = ReloadForm(request.POST or None)
+    if request.method == "POST" and reload_form.is_valid():
         reload_entry = reload_form.save(commit=False)
         reload_entry.coopeman = request.user
         reload_entry.save()
@@ -276,9 +271,18 @@ def reload(request):
         user.profile.credit += amount
         user.save()
         messages.success(request, "Le compte de " + user.username + " a été crédité de " + str(amount) + " €.")
-    else:
-        messages.error(request, "Le rechargement a échoué : " + " ".join(e for errors in reload_form.errors.values() for e in errors))
-    return redirect(reverse('gestion:manage'))
+        return redirect(reverse('gestion:reload'))
+    return render(request, "form.html", {"form": reload_form, "form_title": "Recharger un compte", "form_p": "Créditer le compte d'un client sans passer de commande.", "form_button": "Recharger", "form_button_icon": "hand-holding-usd"})
+
+@active_required
+@login_required
+@permission_required('gestion.delete_reload')
+def reloads_list(request):
+    """
+    Displays the last :class:`reloads <gestion.models.Reload>`, each with a button to cancel it.
+    """
+    last_reloads = Reload.objects.select_related("customer", "PaymentMethod", "coopeman").order_by("-date")[:30]
+    return render(request, "gestion/reloads_list.html", {"last_reloads": last_reloads})
 
 @require_POST
 @active_required

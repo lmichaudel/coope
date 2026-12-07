@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block entete %}Annuler un rechargement{% endblock %}
+{% block content %}
+<section class="card">
+	<header class="card-head">
+		<div class="card-head__text">
+			<h2>Annuler un rechargement</h2>
+			<p>Les {{ last_reloads|length }} derniers rechargements. Annuler retire le montant du solde du client (impossible si son solde deviendrait négatif) ; les plus anciens s'annulent depuis le profil du client.</p>
+		</div>
+	</header>
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead><tr><th>Client</th><th class="num">Montant</th><th>Moyen de paiement</th><th>Date</th><th>Par</th><th></th></tr></thead>
+			<tbody>
+				{% for reload in last_reloads %}
+				<tr>
+					<td class="cell-title"><a href="{% url 'users:profile' reload.customer.pk %}">{{ reload.customer.first_name }} {{ reload.customer.last_name }}</a> <small class="muted">{{ reload.customer.username }}</small></td>
+					<td class="num" data-label="Montant">{{ reload.amount }} €</td>
+					<td data-label="Moyen de paiement">{{ reload.PaymentMethod.name }}</td>
+					<td data-label="Date" class="nowrap">{{ reload.date|date:"d/m/Y H:i" }}</td>
+					<td data-label="Par">{{ reload.coopeman.username }}</td>
+					<td class="actions"><form method="post" action="{% url 'gestion:cancelReload' reload.pk %}" class="post-link" onsubmit="return confirm(&quot;Annuler le rechargement de {{ reload.amount }} € de {{ reload.customer.username|escapejs }} ?&quot;)">{% csrf_token %}<input type="hidden" name="next" value="{% url 'gestion:reloadsList' %}"><button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-undo"></i> Annuler</button></form></td>
+				</tr>
+				{% empty %}
+				<tr><td colspan="6" class="empty">Aucun rechargement.</td></tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</section>
+{% endblock %}

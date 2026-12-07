@@ -16,8 +16,14 @@
 
 	{% if perms.gestion.add_consumptionhistory or perms.gestion.delete_reload or perms.gestion.add_reload or perms.gestion.view_product or perms.gestion.add_product or perms.gestion.view_category or perms.gestion.add_category or perms.gestion.view_menu or perms.gestion.add_menu or perms.gestion.view_consumptionhistory %}
 	<div class="drawer__group">Bar</div>
-	{% if perms.gestion.add_consumptionhistory or perms.gestion.delete_reload or perms.gestion.add_reload %}
+	{% if perms.gestion.add_consumptionhistory %}
 	<a class="drawer__link" href="{% url 'gestion:manage' %}"><i class="fa fa-cash-register"></i> Caisse</a>
+	{% endif %}
+	{% if perms.gestion.add_reload %}
+	<a class="drawer__link" href="{% url 'gestion:reload' %}"><i class="fa fa-hand-holding-usd"></i> Recharger un compte</a>
+	{% endif %}
+	{% if perms.gestion.delete_reload %}
+	<a class="drawer__link" href="{% url 'gestion:reloadsList' %}"><i class="fa fa-undo"></i> Annuler un rechargement</a>
 	{% endif %}
 	{% if perms.gestion.view_product or perms.gestion.add_product or perms.gestion.view_category or perms.gestion.add_category or perms.gestion.view_menu or perms.gestion.add_menu %}
 	<a class="drawer__link" href="{% url 'gestion:productsIndex' %}"><i class="fa fa-dolly-flatbed"></i> Produits et menus</a>

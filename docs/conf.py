@@ -26,8 +26,8 @@ django.setup()
 # -- Project information -----------------------------------------------------
 
 project = 'CoopeV3'
-copyright = '2019, Yoann Pietri'
-author = 'Yoann Pietri'
+copyright = '2026, Coopé Technopôle Metz'
+author = 'Coopé Technopôle Metz'
 
 # The short X.Y version
 version = ''
@@ -140,7 +140,7 @@ latex_elements = {
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
     (master_doc, 'CoopeV3.tex', 'CoopeV3 Documentation',
-     'Yoann Pietri', 'manual'),
+     'Coopé Technopôle Metz', 'manual'),
 ]
 
 

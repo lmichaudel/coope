@@ -34,7 +34,6 @@ class GeneralPreferencesForm(forms.ModelForm):
         model = GeneralPreferences
         exclude = ("home_text", "floating_buttons")
         widgets = {
-            'global_message': forms.Textarea(attrs={'placeholder': 'Message global à afficher sur le site'}),
             'active_message': forms.Textarea(attrs={'placeholder': 'Ce message s\'affichera si le site n\'est pas actif'}),
             'president': forms.TextInput(attrs={'placeholder': 'Président'}),
             'secretary': forms.TextInput(attrs={'placeholder': 'Secrétaire'}),

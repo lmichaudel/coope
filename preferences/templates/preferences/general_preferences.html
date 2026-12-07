@@ -2,7 +2,6 @@
 {% block entete %}Réglages du site{% endblock %}
 {% block navbar %}
 <ul>
-	<li><a href="#messages">Messages</a></li>
 	<li><a href="#site">Site</a></li>
 	<li><a href="#bureau">Bureau</a></li>
 	<li><a href="#documents">Documents</a></li>
@@ -12,15 +11,6 @@
 <form method="post" action="" enctype="multipart/form-data">
 	{% csrf_token %}
 	{% if form.errors %}<div class="alert alert-error">Le formulaire contient des erreurs, vérifiez les champs signalés.</div>{% endif %}
-	<section class="card" id="messages">
-		<header class="card-head"><div class="card-head__text"><h2>Messages</h2></div></header>
-		<div class="field">
-			<label for="{{ form.global_message.id_for_label }}">Citations du jour</label>
-			{{ form.global_message.errors }}{{ form.global_message }}
-			<span class="form-help">Une citation par ligne : l'une d'elles est tirée au hasard et affichée en haut du profil de chaque membre.</span>
-		</div>
-	</section>
-
 	<section class="card" id="site">
 		<header class="card-head"><div class="card-head__text"><h2>Disponibilité du site</h2></div></header>
 		<div class="check field">{{ form.is_active }}<label for="{{ form.is_active.id_for_label }}">Site actif</label></div>

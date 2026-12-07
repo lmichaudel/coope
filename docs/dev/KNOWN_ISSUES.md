@@ -30,16 +30,20 @@
 
 - Moyen de paiement « Chèque » retiré : migration `preferences/0025` (supprimé, ou désactivé s'il a déjà servi),
   plus de ligne Chèques dans le relevé ni dans la démo.
-- Caisse en onglets : Commande / Recharger un compte / Annuler un rechargement ; barre de catégories
-  (Pressions, Bouteilles…) supprimée.
+- « Recharger un compte » et « Annuler un rechargement » sont des pages du tiroir (groupe Bar), la caisse
+  ne contient plus que la commande ; barre de catégories (Pressions, Bouteilles…) supprimée.
 - Remboursement remplacé par l'annulation d'un rechargement (vue `refund`, `RefundForm` supprimés ; le modèle
-  `Refund` reste pour l'historique et le relevé). L'accès caisse se fait par `add_consumptionhistory`,
-  `add_reload` ou `delete_reload` (plus `add_refund`).
+  `Refund` reste pour l'historique et le relevé). La caisse demande `add_consumptionhistory` ; l'accueil envoie
+  un compte qui n'a que `add_reload` sur la page de rechargement.
 - Supprimés : suggestions d'amélioration (`Improvement`), profils de prix (`PriceProfile`) et calcul de prix
   (`coopeV3/utils.py`) : migration `preferences/0024` (**supprime leurs tables**).
 - Pied de page : lien Facebook retiré, « © 2026 Coopé Technopôle Metz ».
-- Au passage : `gestion:reload` en `@require_POST`, montant 0 refusé, message d'erreur détaillé ;
-  `cancelReload` accepte un `next` (vérifié) pour revenir à la caisse, qui s'ouvre toujours sur Commande.
+- Métadonnées au nom de la Coopé : page À propos réécrite (contributeurs et date de mise à jour lus dans git,
+  `.mailmap`), lien vers github.com/lmichaudel/coope, balises `<meta>` description/auteur, ligne de copyright
+  Coopé ajoutée à `LICENSE` (celle de Yoann Pietri est conservée, la licence MIT l'impose), README et `docs/conf.py`.
+- Citations du jour supprimées (`GeneralPreferences.global_message`, migration `preferences/0026`).
+- Au passage : montant de rechargement 0 refusé ; `cancelReload` accepte un `next` (vérifié) pour revenir
+  sur la liste des rechargements.
 
 ## Retrait des fûts et des stocks (déc. 2026)
 

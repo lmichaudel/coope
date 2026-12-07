@@ -5,7 +5,6 @@
 {% block subnav %}{% endblock %}
 
 {% block content %}
-{% if self %}{% global_message as quote %}{% if quote %}<div class="alert"><i class="fa fa-quote-left"></i> {{ quote }}</div>{% endif %}{% endif %}
 <section class="card" id="infos">
 	<div class="row-flex" style="gap:.9rem; margin-bottom:1rem">
 		<span class="avatar" style="width:56px; height:56px; font-size:1.4rem">{{ user.first_name|default:user.username|first }}</span>

@@ -1,10 +1,11 @@
 {% extends 'base.html' %}
 {% block entete %}À propos{% endblock %}
 {% block content %}
-<section class="card" id="coopev3">
-	<header class="card-head"><div class="card-head__text"><h2>CoopeV3</h2></div></header>
-	<p>CoopeV3 est le logiciel de gestion de l'association Coopé Technopôle Metz, développé avec le framework Django. Il gère les adhérents, les cotisations, la caisse, les produits et les menus.</p>
-	<p style="margin:0">Le code source est disponible sur GitHub : <a href="https://github.com/nanoy42/coope" target="_blank" rel="noopener">github.com/nanoy42/coope</a>.</p>
+<section class="card" id="projet">
+	<header class="card-head"><div class="card-head__text"><h2>Le site de la Coopé</h2>{% if last_update %}<p>Dernière mise à jour : {{ last_update|date:"j F Y" }}</p>{% endif %}</div></header>
+	<p>Ce site est le logiciel de gestion de la Coopé Technopôle Metz : caisse, comptes et rechargements, adhérents et cotisations, produits et menus. Il est développé et maintenu par la Coopé, avec le framework Django.</p>
+	<p>Le code source est disponible sur GitHub : <a href="https://github.com/lmichaudel/coope" target="_blank" rel="noopener">github.com/lmichaudel/coope</a>.</p>
+	<p class="muted" style="margin:0">Basé sur CoopeV3, créé par Yoann Pietri en 2018-2019.</p>
 </section>
 <section class="card" id="contributeurs">
 	<header class="card-head"><div class="card-head__text"><h2>Contributeurs</h2><p>Par nombre de commits</p></div></header>
@@ -19,7 +20,7 @@
 	{% endif %}
 </section>
 <section class="card" id="licence">
-	<header class="card-head"><div class="card-head__text"><h2>Licence</h2><p>Logiciel libre distribué sous licence MIT.</p></div></header>
+	<header class="card-head"><div class="card-head__text"><h2>Licence</h2><p>Logiciel libre distribué sous licence MIT, © 2026 Coopé Technopôle Metz.</p></div></header>
 	<pre style="white-space:pre-wrap; font-size:.8rem; background:var(--surface-2); padding:1rem; border-radius:var(--radius-sm); margin:0">{% for l in license %}{{ l }}{% endfor %}</pre>
 </section>
 {% endblock %}

@@ -256,23 +256,30 @@ class ManagePageTests(CoopeTestCase):
         self.assertIn(self.cash, reload_methods)
         self.assertNotIn(self.account, reload_methods)
 
-    def test_tabs_and_no_category_bar(self):
+    def test_reload_pages_are_in_the_drawer_not_in_the_cash_register(self):
         give_perms(self.barman, "gestion.add_reload", "gestion.delete_reload")
         response = self.c.get(reverse("gestion:manage"))
-        for tab in ("commande", "recharger", "annuler"):
-            self.assertContains(response, 'data-pos-tab="%s"' % tab)
+        self.assertNotContains(response, "data-pos-tab")
         self.assertNotContains(response, "pos-cats")
         self.assertNotContains(response, "Rembourser")
+        self.assertContains(response, 'class="drawer__link" href="%s"' % reverse("gestion:reload"))
+        self.assertContains(response, 'class="drawer__link" href="%s"' % reverse("gestion:reloadsList"))
+        self.assertEqual(self.c.get(reverse("gestion:reload")).status_code, 200)
+        self.assertEqual(self.c.get(reverse("gestion:reloadsList")).status_code, 200)
 
-    def test_reload_and_cancel_from_the_cash_register(self):
+    def test_reload_pages_require_their_permission(self):
+        self.assertEqual(self.c.get(reverse("gestion:reload")).status_code, 302)
+        self.assertEqual(self.c.get(reverse("gestion:reloadsList")).status_code, 302)
+
+    def test_reload_and_cancel_pages(self):
         give_perms(self.barman, "gestion.add_reload", "gestion.delete_reload")
         response = self.c.post(reverse("gestion:reload"), {"customer": self.client_user.pk, "amount": "20", "PaymentMethod": self.cash.pk})
-        self.assertEqual(response.url, reverse("gestion:manage"))
+        self.assertEqual(response.url, reverse("gestion:reload"))
         self.assertEqual(self.profile().balance, Decimal("70"))
         reload = Reload.objects.get()
-        self.assertContains(self.c.get(reverse("gestion:manage")), reverse("gestion:cancelReload", args=[reload.pk]))
-        response = self.c.post(reverse("gestion:cancelReload", args=[reload.pk]), {"next": reverse("gestion:manage")})
-        self.assertEqual(response.url, reverse("gestion:manage"))
+        self.assertContains(self.c.get(reverse("gestion:reloadsList")), reverse("gestion:cancelReload", args=[reload.pk]))
+        response = self.c.post(reverse("gestion:cancelReload", args=[reload.pk]), {"next": reverse("gestion:reloadsList")})
+        self.assertEqual(response.url, reverse("gestion:reloadsList"))
         self.assertFalse(Reload.objects.exists())
         self.assertEqual(self.profile().balance, Decimal("50"))
 
@@ -293,6 +300,22 @@ class ManagePageTests(CoopeTestCase):
                      "preferences:addImprovement", "preferences:improvementsIndex"):
             with self.subTest(name=name), self.assertRaises(NoReverseMatch):
                 reverse(name)
+
+    def test_about_page_is_up_to_date_and_in_the_name_of_the_coope(self):
+        response = Client().get(reverse("about"))
+        self.assertContains(response, "Coopé Technopôle Metz")
+        self.assertContains(response, "github.com/lmichaudel/coope")
+        self.assertNotContains(response, "github.com/nanoy42")
+        if response.context["last_update"] is not None:  # git available
+            self.assertTrue(response.context["contributors"])
+        self.assertContains(response, '<meta name="author" content="Coopé Technopôle Metz">')
+
+    def test_quotes_are_gone(self):
+        from preferences.forms import GeneralPreferencesForm
+        self.assertNotIn("global_message", GeneralPreferencesForm().fields)
+        c = Client()
+        c.force_login(self.client_user)
+        self.assertNotContains(c.get(reverse("users:profile", args=[self.client_user.pk])), "fa-quote-left")
 
     def test_footer(self):
         c = Client()
@@ -329,7 +352,6 @@ class PostOnlyTests(CoopeTestCase):
         ("users:removeAdmin", 1), ("users:removeSuperuser", 1), ("users:deleteCotisationHistory", 1),
         ("users:switchActivateUser", 1), ("users:deleteSchool", 1),
         ("preferences:deleteCotisation", 1), ("preferences:deletePaymentMethod", 1),
-        ("gestion:reload",),
     ]
 
     def test_get_is_refused(self):

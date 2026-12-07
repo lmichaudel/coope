@@ -540,10 +540,6 @@ td.actions .btn + .btn, td.actions form + .btn, td.actions .btn + form, td.actio
 .pos-client__balance { font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .pos-client__balance.is-negative { color: var(--red); }
 
-.pos-tabs { margin-bottom: 1rem; }
-.pos-tabs button { flex: 1 1 auto; }
-.pos-panel { max-width: 860px; }
-
 .pos-section { scroll-margin-top: calc(var(--appbar-h) + 60px); margin-bottom: 1.25rem; }
 .pos-section > h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin: 0 .25rem .6rem; }
 .pos-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }

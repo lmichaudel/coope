@@ -1,5 +1,4 @@
 from django import template
-import random
 from preferences.models import GeneralPreferences
 
 register = template.Library()
@@ -35,15 +34,6 @@ def phoenix():
     """
     gp,_ = GeneralPreferences.objects.get_or_create(pk=1)
     return gp.phoenixTM_responsible
-
-@register.simple_tag
-def global_message():
-    """
-    A tag which returns :attr:`preferences.models.GeneralPreferences.global_message`.
-    """
-    gp,_ = GeneralPreferences.objects.get_or_create(pk=1)
-    messages = gp.global_message.split("\n")
-    return random.choice(messages)
 
 @register.simple_tag
 def logout_time():
