@@ -1,0 +1,8 @@
+{% if cotisation_items %}
+<section class="pos-section" id="pos-cotisations" hidden>
+	<h3>Cotisation (client non adhérent)</h3>
+	<div class="pos-grid">
+		{% for item in cotisation_items %}{% include "gestion/pos_item.html" %}{% endfor %}
+	</div>
+</section>
+{% endif %}

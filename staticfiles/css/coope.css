@@ -165,17 +165,20 @@ body.no-scroll { overflow: hidden; }
 	border-top: 1px solid var(--line);
 }
 .bottom-nav a, .bottom-nav button {
-	flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-	border: 0; background: none; font: inherit; cursor: pointer;
-	font-size: .7rem; font-weight: 600; color: var(--ink-2);
+	/* equal columns whatever the label, links and buttons alike */
+	flex: 1 1 0; min-width: 0; margin: 0; padding: 0;
+	display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+	border: 0; border-radius: 0; background: none; font: inherit; cursor: pointer;
+	font-size: .7rem; font-weight: 600; line-height: 1.2; color: var(--ink-2); white-space: nowrap;
 }
-.bottom-nav i { font-size: 1.15rem; }
+/* every icon sits in the same pill box, so the active one does not shift its label */
+.bottom-nav i {
+	display: inline-flex; align-items: center; justify-content: center;
+	width: 56px; height: 28px; border-radius: 999px; font-size: 1.15rem;
+}
 .bottom-nav a:hover { text-decoration: none; }
 .bottom-nav .is-active { color: var(--ink); }
-.bottom-nav .is-active i {
-	background: var(--brand); color: var(--brand-ink);
-	padding: 4px 16px; border-radius: 999px;
-}
+.bottom-nav .is-active i { background: var(--brand); color: var(--brand-ink); }
 body.has-bottom-nav { padding-bottom: calc(var(--bottomnav-h) + var(--safe-bottom)); }
 
 /* ------------------------------------------------------------------ sub navigation (page anchors) */

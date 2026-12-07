@@ -528,6 +528,17 @@ class BestSellersTests(CoopeTestCase):
     def test_no_section_without_sales(self):
         self.assertNotContains(self.c.get(reverse("gestion:manage")), "pos-best-sellers")
 
+    def test_cotisations_come_right_after_best_sellers(self):
+        self.sell(self.pinte, 3)
+        html = self.c.get(reverse("gestion:manage")).content.decode()
+        self.assertLess(html.index('id="pos-best-sellers"'), html.index('id="pos-cotisations"'))
+        self.assertLess(html.index('id="pos-cotisations"'), html.index("<h3>Bières</h3>"))
+
+    def test_cotisations_first_without_sales(self):
+        html = self.c.get(reverse("gestion:manage")).content.decode()
+        self.assertEqual(html.count('id="pos-cotisations"'), 1)
+        self.assertLess(html.index('id="pos-cotisations"'), html.index("<h3>Bières</h3>"))
+
     def test_cart_bar_has_validate_button_and_detail_toggle(self):
         response = self.c.get(reverse("gestion:manage"))
         self.assertContains(response, 'id="cart-validate"')

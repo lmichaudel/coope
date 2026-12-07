@@ -34,23 +34,18 @@
 			<span><i class="fa fa-beer pos-adh"></i> Alcool : réservé aux adhérents</span>
 		</div>
 
-		{% if cotisation_items %}
-		<section class="pos-section" id="pos-cotisations" hidden>
-			<h3>Cotisation (client non adhérent)</h3>
-			<div class="pos-grid">
-				{% for item in cotisation_items %}{% include "gestion/pos_item.html" %}{% endfor %}
-			</div>
-		</section>
-		{% endif %}
-
+		{# cotisations (non-member client) come right after « Les plus vendus », or first without it #}
 		{% for section in sections %}
+		{% if forloop.first and section.id != "pos-best-sellers" %}{% include "gestion/pos_cotisations.html" %}{% endif %}
 		<section class="pos-section" id="{{ section.id }}">
 			<h3>{{ section.title }}</h3>
 			<div class="pos-grid">
 				{% for item in section.items %}{% include "gestion/pos_item.html" %}{% endfor %}
 			</div>
 		</section>
+		{% if section.id == "pos-best-sellers" %}{% include "gestion/pos_cotisations.html" %}{% endif %}
 		{% empty %}
+		{% include "gestion/pos_cotisations.html" %}
 		<div class="card empty"><i class="fa fa-box-open"></i>Aucun produit actif. Activez des produits (dans une catégorie affichée) pour les voir ici.</div>
 		{% endfor %}
 
