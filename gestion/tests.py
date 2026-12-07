@@ -455,6 +455,15 @@ class SalesStatsTests(CoopeTestCase):
         stats = self.c.get(self.url, dict(params, category=other.pk)).context["stats"]
         self.assertEqual(stats["rows"], [])
 
+    def test_zero_quantity_lines_are_ignored(self):
+        # the 2019 order view stored lines of quantity 0: they must not show up as a product sold 0 times
+        now = timezone.localtime().replace(hour=10, minute=0)
+        self.sell_at(self.soft, 0, now)
+        self.sell_at(self.bottle, 1, now)
+        today = now.date().isoformat()
+        stats = self.c.get(self.url, {"begin": today, "end": today, "granularity": "day"}).context["stats"]
+        self.assertEqual([r["product"] for r in stats["rows"]], [self.bottle])
+
     def test_menus_excluded_when_unchecked(self):
         self.order(menus=[(self.menu, 1)])
         today = timezone.localdate().isoformat()

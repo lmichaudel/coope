@@ -116,7 +116,8 @@ def compute_sales_stats(begin, end, granularity="auto", products=None, category=
 
     data = defaultdict(empty_row)
 
-    consumptions = ConsumptionHistory.objects.filter(date__gte=start_dt, date__lt=end_dt)
+    # quantity 0 lines were written by the old (2019) order view: they are not sales
+    consumptions = ConsumptionHistory.objects.filter(date__gte=start_dt, date__lt=end_dt, quantity__gt=0)
     if product_ids is not None:
         consumptions = consumptions.filter(product__in=product_ids)
     if category is not None:
@@ -141,7 +142,7 @@ def compute_sales_stats(begin, end, granularity="auto", products=None, category=
         for menu_id, product_id in through.values_list("menu_id", "product_id"):
             articles[menu_id].append(product_id)
         if articles:
-            menus = MenuHistory.objects.filter(date__gte=start_dt, date__lt=end_dt, menu__in=list(articles))
+            menus = MenuHistory.objects.filter(date__gte=start_dt, date__lt=end_dt, quantity__gt=0, menu__in=list(articles))
             if payment_method is not None:
                 menus = menus.filter(paymentMethod=payment_method)
             menus = (menus.annotate(bucket=Trunc("date", granularity, tzinfo=tz))
