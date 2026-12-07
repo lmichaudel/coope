@@ -4,6 +4,27 @@ Plan pour passer la prod (`coope.rezo-rm.fr`, VM `letavernier`, 10.70.0.61) de l
 (commit `3f970fe`, Django 2.1) à `master`. **Il y a de l'argent sur les comptes : on ne touche à la base
 qu'après une sauvegarde vérifiée, et on compare les empreintes avant/après.**
 
+## Mise en prod effectuée le 07/12/2026 (16:33–16:36)
+
+Faite directement, sans préprod publique : répétition sur une copie de la base **sur le serveur**
+(migration, ~80 pages, aller-retour commande/rechargement/annulations, 3 PDF), puis bascule.
+
+- Coupure : 16:33 → 16:36 (page de maintenance). Dernière écriture en caisse avant : 15:26.
+- Sauvegarde juste avant migration : `/var/backups/coope/daily/coopeV3-20261207-163318.sql.gz`
+  (copies : `/root/coope-backups/avant-migration-*.sql.gz` et `~/coope-backups/avant-migration-20261207-163318/`
+  sur le Mac du respo, SHA-256 `c349aa6c…d2acc`).
+- Empreintes avant/après (`/root/avant.txt`, `/root/apres.txt`) : seule différence, « Chèque » désactivé.
+- En service : `/var/www/coopeV4` (Python 3.12, gunicorn `coope-gunicorn`, vhost `coope-v4.conf`).
+  L'ancien vhost `coope.conf` et `/var/www/coopeV3` sont intacts (désactivés) pour le retour arrière.
+- Sauvegarde quotidienne active (`/etc/cron.d/coope-backup`, 4h30, `/var/backups/coope`).
+- Ajouté en cours de route : chargement des fuseaux horaires dans MariaDB
+  (`mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql mysql`), sinon la page « Stats de ventes » plante.
+- Reste à faire : copie régulière de `/var/backups/coope` hors de la VM ; intitulé « Vice-président·e »
+  dans Réglages → Bureau si besoin ; Ctrl+F5 sur les postes du bar.
+
+Retour arrière, si besoin : `sudo systemctl disable --now coope-gunicorn && sudo a2dissite coope-v4`,
+restaurer le dump ci-dessus (`zcat … | sudo mysql`), `sudo a2ensite coope && sudo systemctl reload apache2`.
+
 ## État de la prod (relevé le 07/12/2026)
 
 | | |
@@ -105,6 +126,7 @@ puis un vhost `coopev2.rezo-rm.fr` sur la même VM (voir Phase 1).
 sudo apt install default-libmysqlclient-dev pkg-config build-essential git \
     texlive-luatex texlive-latex-extra texlive-lang-french
 sudo a2enmod proxy proxy_http headers rewrite      # pas de reload pour l'instant
+sudo sh -c 'mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql mysql'   # fuseaux (stats de ventes)
 
 # Python 3.12 dans /opt
 curl -LsSf https://astral.sh/uv/install.sh | sudo env UV_INSTALL_DIR=/usr/local/bin sh
