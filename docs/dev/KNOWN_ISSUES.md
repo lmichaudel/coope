@@ -39,7 +39,7 @@
   (`coopeV3/utils.py`) : migration `preferences/0024` (**supprime leurs tables**).
 - Pied de page : lien Facebook retiré, « © 2026 Coopé Technopôle Metz ».
 - Au passage : `gestion:reload` en `@require_POST`, montant 0 refusé, message d'erreur détaillé ;
-  `cancelReload` accepte un `next` (vérifié) pour revenir sur l'onglet.
+  `cancelReload` accepte un `next` (vérifié) pour revenir à la caisse, qui s'ouvre toujours sur Commande.
 
 ## Retrait des fûts et des stocks (déc. 2026)
 

@@ -267,12 +267,12 @@ class ManagePageTests(CoopeTestCase):
     def test_reload_and_cancel_from_the_cash_register(self):
         give_perms(self.barman, "gestion.add_reload", "gestion.delete_reload")
         response = self.c.post(reverse("gestion:reload"), {"customer": self.client_user.pk, "amount": "20", "PaymentMethod": self.cash.pk})
-        self.assertEqual(response.url, reverse("gestion:manage") + "#recharger")
+        self.assertEqual(response.url, reverse("gestion:manage"))
         self.assertEqual(self.profile().balance, Decimal("70"))
         reload = Reload.objects.get()
         self.assertContains(self.c.get(reverse("gestion:manage")), reverse("gestion:cancelReload", args=[reload.pk]))
-        response = self.c.post(reverse("gestion:cancelReload", args=[reload.pk]), {"next": reverse("gestion:manage") + "#annuler"})
-        self.assertEqual(response.url, reverse("gestion:manage") + "#annuler")
+        response = self.c.post(reverse("gestion:cancelReload", args=[reload.pk]), {"next": reverse("gestion:manage")})
+        self.assertEqual(response.url, reverse("gestion:manage"))
         self.assertFalse(Reload.objects.exists())
         self.assertEqual(self.profile().balance, Decimal("50"))
 

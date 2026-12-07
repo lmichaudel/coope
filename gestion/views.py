@@ -278,7 +278,7 @@ def reload(request):
         messages.success(request, "Le compte de " + user.username + " a été crédité de " + str(amount) + " €.")
     else:
         messages.error(request, "Le rechargement a échoué : " + " ".join(e for errors in reload_form.errors.values() for e in errors))
-    return redirect(reverse('gestion:manage') + "#recharger")
+    return redirect(reverse('gestion:manage'))
 
 @require_POST
 @active_required

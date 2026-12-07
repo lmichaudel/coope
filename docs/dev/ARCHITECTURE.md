@@ -90,7 +90,7 @@ Interface « mobile first » (refonte 2026), sans framework CSS :
 - Les selects d'autocomplétion utilisent DAL (`autocomplete.ModelSelect2(url=…)`) ; les vues
   `*Autocomplete` sont dans `gestion/views.py` et `users/views.py`. Inclure `{{ form.media }}` une seule
   fois par page (additionner les `Media` si plusieurs formulaires, cf. `manage`).
-- Caisse : trois onglets (`data-pos-tab` / `data-pos-panel`, `#recharger` et `#annuler` dans l'URL) : Commande,
+- Caisse : trois onglets (`data-pos-tab` / `data-pos-panel`, toujours ouverte sur Commande) : Commande,
   Recharger un compte, Annuler un rechargement (30 derniers). Pas de barre de catégories.
   La vue `manage` construit des `sections` d'articles rendus par `gestion/pos_item.html`
   (`data-kind`, `data-pk`, `data-amount`…). `staticfiles/manage.js` gère le panier, la modale de quantité

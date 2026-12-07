@@ -147,7 +147,7 @@
 					<td data-label="Moyen de paiement">{{ reload.PaymentMethod.name }}</td>
 					<td data-label="Date" class="nowrap">{{ reload.date|date:"d/m/Y H:i" }}</td>
 					<td data-label="Par">{{ reload.coopeman.username }}</td>
-					<td class="actions"><form method="post" action="{% url 'gestion:cancelReload' reload.pk %}" class="post-link" onsubmit="return confirm(&quot;Annuler le rechargement de {{ reload.amount }} € de {{ reload.customer.username|escapejs }} ?&quot;)">{% csrf_token %}<input type="hidden" name="next" value="{% url 'gestion:manage' %}#annuler"><button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-undo"></i> Annuler</button></form></td>
+					<td class="actions"><form method="post" action="{% url 'gestion:cancelReload' reload.pk %}" class="post-link" onsubmit="return confirm(&quot;Annuler le rechargement de {{ reload.amount }} € de {{ reload.customer.username|escapejs }} ?&quot;)">{% csrf_token %}<input type="hidden" name="next" value="{% url 'gestion:manage' %}"><button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-undo"></i> Annuler</button></form></td>
 				</tr>
 				{% empty %}
 				<tr><td colspan="6" class="empty">Aucun rechargement.</td></tr>
@@ -170,7 +170,7 @@
 	};
 </script>
 <script>
-	/* tabs: Commande / Recharger un compte / Annuler un rechargement (#recharger, #annuler in the URL) */
+	/* tabs: Commande / Recharger un compte / Annuler un rechargement; the page always opens on Commande */
 	(function () {
 		var tabs = document.querySelectorAll("[data-pos-tab]");
 		if (!tabs.length) { return; }
@@ -190,12 +190,10 @@
 		}
 		tabs.forEach(function (tab) {
 			tab.addEventListener("click", function () {
-				var name = tab.getAttribute("data-pos-tab");
-				history.replaceState(null, "", name === "commande" ? location.pathname : "#" + name);
-				show(name);
+				show(tab.getAttribute("data-pos-tab"));
 			});
 		});
-		show(location.hash.slice(1) || "commande");
+		show("commande");
 	})();
 </script>
 {% if perms.gestion.add_consumptionhistory %}<script src="{% static 'manage.js' %}?v=3.16.0"></script>{% endif %}
