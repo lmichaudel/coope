@@ -74,7 +74,7 @@
 		{% if request.user.is_authenticated %}
 		<nav class="bottom-nav" aria-label="Navigation rapide">
 			{% if perms.gestion.add_consumptionhistory %}
-			<a href="{% url 'gestion:manage' %}" data-nav><i class="fa fa-cash-register"></i>Caisse</a>
+			<a href="{% url 'gestion:manage' %}" data-nav><i class="fa fa-store"></i>Caisse</a>
 			{% endif %}
 			<button type="button" data-search-toggle><i class="fa fa-search"></i>Rechercher</button>
 			<a href="{% url 'gestion:ranking' %}" data-nav><i class="fa fa-trophy"></i>Classement</a>
@@ -91,7 +91,7 @@
 		</script>
 		{% endif %}
 		<div class="toast-zone" id="toast-zone" aria-live="polite"></div>
-		<script src="{% static 'app.js' %}?v=3.18.2"></script>
+		<script src="{% static 'app.js' %}?v=3.18.3"></script>
 		{% block end_script %}{% endblock %}
 	</body>
 </html>

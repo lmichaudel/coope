@@ -108,9 +108,10 @@
 			$("#sum-after").text(euros(after)).css("color", after < 0 ? "var(--red)" : "");
 		}
 		$("#cart-missing").prop("hidden", lack === 0).find("b").text(euros(lack));
-		$("#confirm").prop("disabled", sending || (!all.length && !state.reload) || lack > 0);
-		// the bar button stays usable when the balance is short: it opens the detail to add a reload
-		$("#cart-validate").prop("disabled", sending || (!all.length && !state.reload));
+		$("#confirm").prop("disabled", sending || !state.userId || (!all.length && !state.reload) || lack > 0);
+		// the bar button needs a client, but stays usable when the balance is short: it then opens the
+		// detail to add a reload
+		$("#cart-validate").prop("disabled", sending || !state.userId || (!all.length && !state.reload));
 		// quantity badges on the product buttons
 		$(".pos-item__count").remove();
 		[["product", state.products], ["menu", state.menus], ["cotisation", state.cotisations]].forEach(function (pair) {
