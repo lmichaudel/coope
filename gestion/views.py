@@ -9,7 +9,7 @@ from django.utils import timezone
 from django.http import HttpResponseRedirect, QueryDict
 from django.db import transaction
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from datetime import datetime, timedelta
@@ -31,6 +31,29 @@ from preferences.models import PaymentMethod, GeneralPreferences, Cotisation, Di
 from users.models import CotisationHistory
 from .stats import compute_sales_stats, StatsError
 
+BEST_SELLERS_COUNT = 10
+
+
+def best_selling_products(count=BEST_SELLERS_COUNT):
+    """
+    Active products shown in the cash register (category displayed) that sold the most units over the
+    last 30 days, most sold first. Falls back to a longer period when the bar was closed (holidays).
+    """
+    now = timezone.now()
+    for days in (30, 90, 365):
+        ranking = (ConsumptionHistory.objects
+                   .filter(date__gte=now - timedelta(days=days), product__is_active=True)
+                   .exclude(product__category__order=0)
+                   .values("product")
+                   .annotate(sold=Sum("quantity"))
+                   .order_by("-sold", "product")[:count])
+        ids = [row["product"] for row in ranking]
+        if len(ids) >= min(count, 4):
+            break
+    products = Product.objects.in_bulk(ids)
+    return [products[pk] for pk in ids]
+
+
 @active_required
 @login_required
 @permission_required('gestion.add_consumptionhistory')
@@ -49,6 +72,9 @@ def manage(request):
         }
 
     sections = []
+    best_sellers = [product_item(p) for p in best_selling_products()]
+    if best_sellers:
+        sections.append({"id": "pos-best-sellers", "title": "Les plus vendus", "items": best_sellers})
     for category in Category.objects.exclude(order=0).order_by('order'):
         items = [product_item(p) for p in category.active_products.order_by("name")]
         if items:

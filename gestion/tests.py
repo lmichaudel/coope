@@ -11,6 +11,7 @@ from django.utils import timezone
 from gestion.models import (
     Category, Consumption, ConsumptionHistory, Menu, MenuHistory, Product, Reload,
 )
+from gestion.views import best_selling_products
 from preferences.models import Cotisation, GeneralPreferences, PaymentMethod
 
 
@@ -483,3 +484,46 @@ class SalesStatsTests(CoopeTestCase):
         lines = response.content.decode("utf-8-sig").strip().splitlines()
         self.assertEqual(lines[0], "Période;Coca;Total")
         self.assertTrue(lines[1].endswith(";3;3"))
+
+
+class BestSellersTests(CoopeTestCase):
+
+    def sell(self, product, quantity, days_ago=1):
+        ch = ConsumptionHistory.objects.create(customer=self.client_user, coopeman=self.barman, paymentMethod=self.account,
+                                               product=product, quantity=quantity, amount=product.amount * quantity)
+        ConsumptionHistory.objects.filter(pk=ch.pk).update(date=timezone.now() - timedelta(days=days_ago))
+
+    def test_most_sold_first_over_the_last_month(self):
+        self.sell(self.soft, 2)
+        self.sell(self.bottle, 5)
+        self.sell(self.pinte, 3)
+        self.sell(self.demi, 1)
+        self.sell(self.soft, 50, days_ago=60)  # older sales do not count when the month has enough
+        self.assertEqual(best_selling_products(), [self.bottle, self.pinte, self.soft, self.demi])
+
+    def test_inactive_and_hidden_products_are_excluded(self):
+        hidden = Category.objects.create(name="Cachée", order=0)
+        secret = Product.objects.create(name="Secret", amount=Decimal("1"), category=hidden)
+        for product in (self.bottle, self.soft, self.pinte, self.demi, secret):
+            self.sell(product, 10 if product == secret else 1)
+        self.demi.is_active = False
+        self.demi.save()
+        result = best_selling_products()
+        self.assertNotIn(secret, result)
+        self.assertNotIn(self.demi, result)
+
+    def test_falls_back_to_a_longer_period_after_holidays(self):
+        self.sell(self.bottle, 1, days_ago=50)
+        self.sell(self.soft, 2, days_ago=50)
+        self.sell(self.pinte, 3, days_ago=50)
+        self.sell(self.demi, 4, days_ago=50)
+        self.assertEqual(best_selling_products(), [self.demi, self.pinte, self.soft, self.bottle])
+
+    def test_section_is_first_in_the_cash_register(self):
+        self.sell(self.pinte, 3)
+        html = self.c.get(reverse("gestion:manage")).content.decode()
+        self.assertIn("Les plus vendus", html)
+        self.assertLess(html.index('id="pos-best-sellers"'), html.index("<h3>Bières</h3>"))
+
+    def test_no_section_without_sales(self):
+        self.assertNotContains(self.c.get(reverse("gestion:manage")), "pos-best-sellers")
