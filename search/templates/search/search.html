@@ -5,7 +5,6 @@
 	{% if perms.auth.view_user %}<li><a href="#clients">Clients ({{ users.count }})</a></li>{% endif %}
 	{% if perms.gestion.view_product %}<li><a href="#produits">Produits ({{ products.count }})</a></li>{% endif %}
 	{% if perms.gestion.view_consumptionhistory %}<li><a href="#transactions">Transactions ({{ last_consumptions|length }})</a></li>{% endif %}
-	{% if perms.gestion.view_keg %}<li><a href="#futs">Fûts ({{ kegs.count }})</a></li>{% endif %}
 	{% if perms.gestion.view_menu %}<li><a href="#menus">Menus ({{ menus.count }})</a></li>{% endif %}
 	{% if perms.auth.view_group %}<li><a href="#groupes">Groupes ({{ groups.count }})</a></li>{% endif %}
 </ul>
@@ -14,7 +13,7 @@
 <form method="get" action="{% url 'search:search' %}" class="card" role="search">
 	<label for="q-page">Rechercher</label>
 	<div class="row-flex" style="flex-wrap:nowrap">
-		<input type="search" id="q-page" name="q" value="{{ q|default:'' }}" placeholder="Client, produit, fût, menu…" autofocus>
+		<input type="search" id="q-page" name="q" value="{{ q|default:'' }}" placeholder="Client, produit, menu…" autofocus>
 		<button type="submit" class="btn btn-primary btn-icon" aria-label="Rechercher"><i class="fa fa-search"></i></button>
 	</div>
 </form>
@@ -41,7 +40,7 @@
 	<ul class="action-list">
 		{% for product in products %}
 		<li><a href="{% url 'gestion:productProfile' product.pk %}">
-			<span class="action-list__text">{{ product.name }} <small class="muted">{{ product.category }}{% if product.use_stocks %} · stock {{ product.stock }}{% endif %}{% if not product.is_active %} · inactif{% endif %}</small></span>
+			<span class="action-list__text">{{ product.name }} <small class="muted">{{ product.category }}{% if not product.is_active %} · inactif{% endif %}</small></span>
 			<strong class="nowrap">{{ product.amount }} €</strong>
 		</a></li>
 		{% empty %}
@@ -74,21 +73,6 @@
 	</div>
 </section>
 {% endif %}
-{% if perms.gestion.view_keg %}
-<section class="card" id="futs">
-	<header class="card-head"><div class="card-head__text"><h2>Fûts</h2><p>{{ kegs.count }} résultat{{ kegs.count|pluralize }}</p></div></header>
-	<ul class="action-list">
-		{% for keg in kegs %}
-		<li><a href="{% url 'gestion:kegH' keg.pk %}">
-			<span class="action-list__text">{{ keg.name }} <small class="muted">{{ keg.capacity }} L · {{ keg.deg|floatformat:"-1" }}° · {{ keg.stockHold }} en réserve</small></span>
-			{% if keg.is_active %}<span class="badge badge-success">Percuté</span>{% endif %}
-		</a></li>
-		{% empty %}
-		<li class="empty">Aucun fût trouvé.</li>
-		{% endfor %}
-	</ul>
-</section>
-{% endif %}
 {% if perms.gestion.view_menu %}
 <section class="card" id="menus">
 	<header class="card-head"><div class="card-head__text"><h2>Menus</h2><p>{{ menus.count }} résultat{{ menus.count|pluralize }}</p></div></header>
@@ -117,6 +101,6 @@
 </section>
 {% endif %}
 {% else %}
-<div class="empty"><i class="fa fa-search"></i>Tapez un nom de client, de produit, de fût ou de menu.</div>
+<div class="empty"><i class="fa fa-search"></i>Tapez un nom de client, de produit ou de menu.</div>
 {% endif %}
 {% endblock %}

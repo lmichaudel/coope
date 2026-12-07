@@ -6,8 +6,8 @@ from django.core.validators import MinValueValidator
 
 from dal import autocomplete
 
-from .models import Reload, Refund, Product, Keg, Menu, Category
-from preferences.models import PaymentMethod, PriceProfile
+from .models import Reload, Product, Menu, Category
+from preferences.models import PaymentMethod
 
 class ReloadForm(forms.ModelForm):
     """
@@ -15,22 +15,18 @@ class ReloadForm(forms.ModelForm):
     """
     def __init__(self, *args, **kwargs):
         super(ReloadForm, self).__init__(*args, **kwargs)
-        self.fields['PaymentMethod'].queryset = PaymentMethod.objects.filter(is_usable_in_reload=True).filter(is_active=True)
+        self.fields['PaymentMethod'].queryset = PaymentMethod.objects.filter(is_usable_in_reload=True, is_active=True, affect_balance=False)
         
     class Meta:
         model = Reload
         fields = ("customer", "amount", "PaymentMethod")
         widgets = {'customer': autocomplete.ModelSelect2(url='users:active-users-autocomplete', attrs={'data-minimum-input-length':2}), 'amount': forms.TextInput}
 
-
-class RefundForm(forms.ModelForm):
-    """
-    A form to create a :class:`~gestion.models.Refund`.
-    """
-    class Meta:
-        model = Refund
-        fields = ("customer", "amount")
-        widgets = {'customer': autocomplete.ModelSelect2(url='users:active-users-autocomplete', attrs={'data-minimum-input-length':2}), 'amount': forms.TextInput}
+    def clean_amount(self):
+        amount = self.cleaned_data["amount"]
+        if amount is not None and amount <= 0:
+            raise ValidationError("Le montant doit être strictement positif.")
+        return amount
 
 
 class ProductForm(forms.ModelForm):
@@ -41,45 +37,6 @@ class ProductForm(forms.ModelForm):
         model = Product
         fields = "__all__"
         widgets = {'amount': forms.TextInput}
-
-class CreateKegForm(forms.ModelForm):
-    """
-    A form to create a :class:`~gestion.models.Keg`.
-    """
-
-    class Meta:
-        model = Keg
-        fields = ["name", "stockHold", "amount", "capacity", "deg"]
-        widgets = {'amount': forms.TextInput}
-
-    category = forms.ModelChoiceField(queryset=Category.objects.all(), label="Catégorie", help_text="Catégorie dans laquelle placer les produits pinte, demi (et galopin si besoin).")
-    create_galopin = forms.BooleanField(required=False, label="Créer aussi le produit galopin")
-
-    def clean(self):
-        cleaned_data = super().clean()
-        if not (cleaned_data.get("name") or "").startswith("Fût "):
-            raise ValidationError("Le nom du fût doit être sous la forme 'Fût nom de la bière'")
-        if cleaned_data.get("capacity") is not None and cleaned_data["capacity"] <= 0:
-            raise ValidationError("La capacité doit être strictement positive")
-        return cleaned_data
-
-class EditKegForm(forms.ModelForm):
-    """
-    A form to edit a :class:`~gestion.models.Keg`.
-    """
-
-    class Meta:
-        model = Keg
-        fields = ["name", "stockHold", "amount", "capacity", "pinte", "demi", "galopin", "deg"]
-        widgets = {'amount': forms.TextInput}
-
-    def clean(self):
-        cleaned_data = super().clean()
-        if not (cleaned_data.get("name") or "").startswith("Fût "):
-            raise ValidationError("Le nom du fût doit être sous la forme 'Fût nom de la bière'")
-        if cleaned_data.get("capacity") is not None and cleaned_data["capacity"] <= 0:
-            raise ValidationError("La capacité doit être strictement positive")
-        return cleaned_data
 
 class MenuForm(forms.ModelForm):
     """
@@ -108,18 +65,6 @@ class GestionForm(forms.Form):
     """
     client = forms.ModelChoiceField(queryset=User.objects.filter(is_active=True), required=True, label="Client", widget=autocomplete.ModelSelect2(url='users:active-users-autocomplete', attrs={'data-minimum-input-length':2}))
     product = forms.ModelChoiceField(queryset=Product.objects.filter(is_active=True), required=True, label="Produit", widget=autocomplete.ModelSelect2(url='gestion:active-products-autocomplete', attrs={'data-minimum-input-length':2}))
-
-class SelectPositiveKegForm(forms.Form):
-    """
-    A form to search a :class:`~gestion.models.Keg` with a positive stockhold.
-    """
-    keg = forms.ModelChoiceField(queryset=Keg.objects.filter(stockHold__gt = 0), required=True, label="Fût", widget=autocomplete.ModelSelect2(url='gestion:kegs-positive-autocomplete'))
-
-class SelectActiveKegForm(forms.Form):
-    """
-    A form to search an active :class:`~gestion.models.Keg`.
-    """
-    keg = forms.ModelChoiceField(queryset=Keg.objects.filter(is_active = True), required=True, label="Fût", widget=autocomplete.ModelSelect2(url='gestion:kegs-active-autocomplete'))
 
 class GenerateReleveForm(forms.Form):
     """
@@ -156,12 +101,6 @@ class GenerateInvoiceForm(forms.Form):
     client_address_second_line = forms.CharField(label="Deuxième ligne d'adresse")
     products = forms.CharField(widget=forms.Textarea, label="Produits", help_text="Un produit par ligne, au format nom;prix;quantité")
 
-class ComputePriceForm(forms.Form):
-    """
-    A form to compute price
-    """
-    price_profile = forms.ModelChoiceField(queryset=PriceProfile.objects.all(), label="Profil de prix")
-    price = forms.DecimalField(max_digits=10, decimal_places=5, label="Prix")
 class SalesStatsForm(forms.Form):
     """
     Filters of the sales statistics page (:func:`~gestion.views.sales_stats`). Sent with GET.

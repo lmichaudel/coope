@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block entete %}Produits{% endblock %}
 {% block content %}
-<a class="back-link" href="{% url 'gestion:productsIndex' %}"><i class="fa fa-arrow-left"></i> Produits, fûts et menus</a>
+<a class="back-link" href="{% url 'gestion:productsIndex' %}"><i class="fa fa-arrow-left"></i> Produits et menus</a>
 <section class="card">
 	<header class="card-head">
 		<div class="card-head__text"><h2>Tous les produits</h2><p>{{ products|length }} produit{{ products|length|pluralize }}</p></div>
@@ -9,13 +9,12 @@
 	</header>
 	<div class="table-wrapper">
 		<table class="responsive">
-			<thead><tr><th>Nom</th><th class="num">Prix</th><th class="num">Stock</th><th>Catégorie</th><th>Statut</th><th class="num">Degré</th><th class="num">Volume</th><th></th></tr></thead>
+			<thead><tr><th>Nom</th><th class="num">Prix</th><th>Catégorie</th><th>Statut</th><th class="num">Degré</th><th class="num">Volume</th><th></th></tr></thead>
 			<tbody>
 				{% for product in products %}
 				<tr>
 					<td class="cell-title"><a href="{% url 'gestion:productProfile' product.pk %}">{{ product.name }}</a></td>
 					<td class="num" data-label="Prix">{{ product.amount }} €</td>
-					<td class="num" data-label="Stock">{% if product.use_stocks %}{{ product.stock }}{% else %}<span class="muted">—</span>{% endif %}</td>
 					<td data-label="Catégorie">{{ product.category }}</td>
 					<td data-label="Statut">{% if product.is_active %}<span class="badge badge-success">Actif</span>{% else %}<span class="badge">Inactif</span>{% endif %}</td>
 					<td class="num" data-label="Degré">{{ product.deg|floatformat:"-1" }}°</td>
@@ -23,7 +22,7 @@
 					<td class="actions">{% if perms.gestion.change_product %}<form method="post" action="{% url 'gestion:switchActivate' product.pk %}" class="post-link">{% csrf_token %}<button type="submit" class="btn btn-sm">{{ product.is_active|yesno:"Désactiver,Activer" }}</button></form> <a href="{% url 'gestion:editProduct' product.pk %}" class="btn btn-sm"><i class="fa fa-pencil-alt"></i> Modifier</a>{% endif %}</td>
 				</tr>
 				{% empty %}
-				<tr><td colspan="8" class="empty">Aucun produit.</td></tr>
+				<tr><td colspan="7" class="empty">Aucun produit.</td></tr>
 				{% endfor %}
 			</tbody>
 		</table>

@@ -6,8 +6,14 @@
 {% block footer %}{% endblock %}
 
 {% block content %}
+<div class="segmented pos-tabs" role="tablist" aria-label="Caisse">
+	{% if perms.gestion.add_consumptionhistory %}<button type="button" role="tab" data-pos-tab="commande"><i class="fa fa-shopping-basket"></i>&nbsp;Commande</button>{% endif %}
+	{% if perms.gestion.add_reload %}<button type="button" role="tab" data-pos-tab="recharger"><i class="fa fa-hand-holding-usd"></i>&nbsp;Recharger un compte</button>{% endif %}
+	{% if perms.gestion.delete_reload %}<button type="button" role="tab" data-pos-tab="annuler"><i class="fa fa-undo"></i>&nbsp;Annuler un rechargement</button>{% endif %}
+</div>
+
 {% if perms.gestion.add_consumptionhistory %}
-<div class="pos pos--with-cart" id="pos">
+<div class="pos pos--with-cart" id="pos" data-pos-panel="commande">
 	<div class="pos-main">
 		<section class="card pos-client" id="pos-client">
 			<div class="field" style="margin:0">
@@ -30,12 +36,6 @@
 			{{ gestion_form.product }}
 		</div>
 
-		<nav class="pos-cats" aria-label="Catégories">
-			{% for section in sections %}<a class="chip" href="#{{ section.id }}">{{ section.title }}</a>{% endfor %}
-			{% if perms.gestion.add_reload %}<a class="chip" href="#reload">Recharger un compte</a>{% endif %}
-			{% if perms.gestion.add_refund %}<a class="chip" href="#refund">Rembourser</a>{% endif %}
-		</nav>
-
 		<div class="pos-legend">
 			<span><i class="fa fa-beer pos-adh"></i> Alcool : réservé aux adhérents</span>
 		</div>
@@ -57,7 +57,7 @@
 			</div>
 		</section>
 		{% empty %}
-		<div class="card empty"><i class="fa fa-box-open"></i>Aucun produit actif. Activez des produits ou percutez un fût pour les voir ici.</div>
+		<div class="card empty"><i class="fa fa-box-open"></i>Aucun produit actif. Activez des produits (dans une catégorie affichée) pour les voir ici.</div>
 		{% endfor %}
 
 	</div>
@@ -114,7 +114,7 @@
 {% endif %}
 
 {% if perms.gestion.add_reload %}
-<section id="reload" class="card" style="max-width:640px">
+<section class="card pos-panel" data-pos-panel="recharger" hidden>
 	<header class="card-head">
 		<div class="card-head__text">
 			<h2>Recharger un compte</h2>
@@ -128,19 +128,33 @@
 	</form>
 </section>
 {% endif %}
-{% if perms.gestion.add_refund %}
-<section id="refund" class="card" style="max-width:640px">
+{% if perms.gestion.delete_reload %}
+<section class="card pos-panel" data-pos-panel="annuler" hidden>
 	<header class="card-head">
 		<div class="card-head__text">
-			<h2>Rembourser un client</h2>
-			<p>Le montant est rendu en espèces et retiré du solde du client.</p>
+			<h2>Annuler un rechargement</h2>
+			<p>Les {{ last_reloads|length }} derniers rechargements. Annuler retire le montant du solde du client (impossible si son solde deviendrait négatif) ; les plus anciens s'annulent depuis le profil du client.</p>
 		</div>
 	</header>
-	<form method="post" action="{% url 'gestion:refund' %}" class="form-auto">
-		{% csrf_token %}
-		{{ refund_form }}
-		<div class="form-actions"><button type="submit" class="btn btn-primary"><i class="fa fa-undo"></i> Rembourser</button></div>
-	</form>
+	<div class="table-wrapper">
+		<table class="responsive">
+			<thead><tr><th>Client</th><th class="num">Montant</th><th>Moyen de paiement</th><th>Date</th><th>Par</th><th></th></tr></thead>
+			<tbody>
+				{% for reload in last_reloads %}
+				<tr>
+					<td class="cell-title"><a href="{% url 'users:profile' reload.customer.pk %}">{{ reload.customer.first_name }} {{ reload.customer.last_name }}</a> <small class="muted">{{ reload.customer.username }}</small></td>
+					<td class="num" data-label="Montant">{{ reload.amount }} €</td>
+					<td data-label="Moyen de paiement">{{ reload.PaymentMethod.name }}</td>
+					<td data-label="Date" class="nowrap">{{ reload.date|date:"d/m/Y H:i" }}</td>
+					<td data-label="Par">{{ reload.coopeman.username }}</td>
+					<td class="actions"><form method="post" action="{% url 'gestion:cancelReload' reload.pk %}" class="post-link" onsubmit="return confirm(&quot;Annuler le rechargement de {{ reload.amount }} € de {{ reload.customer.username|escapejs }} ?&quot;)">{% csrf_token %}<input type="hidden" name="next" value="{% url 'gestion:manage' %}#annuler"><button type="submit" class="btn btn-sm btn-danger"><i class="fa fa-undo"></i> Annuler</button></form></td>
+				</tr>
+				{% empty %}
+				<tr><td colspan="6" class="empty">Aucun rechargement.</td></tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
 </section>
 {% endif %}
 {{ forms_media }}
@@ -155,5 +169,34 @@
 		}
 	};
 </script>
-<script src="{% static 'manage.js' %}?v=3.15.0"></script>
+<script>
+	/* tabs: Commande / Recharger un compte / Annuler un rechargement (#recharger, #annuler in the URL) */
+	(function () {
+		var tabs = document.querySelectorAll("[data-pos-tab]");
+		if (!tabs.length) { return; }
+		function show(name) {
+			var found = false;
+			tabs.forEach(function (tab) {
+				var active = tab.getAttribute("data-pos-tab") === name;
+				found = found || active;
+				tab.classList.toggle("is-active", active);
+				tab.setAttribute("aria-selected", active ? "true" : "false");
+			});
+			if (!found) { return show(tabs[0].getAttribute("data-pos-tab")); }
+			document.querySelectorAll("[data-pos-panel]").forEach(function (panel) {
+				panel.hidden = panel.getAttribute("data-pos-panel") !== name;
+			});
+			document.body.classList.toggle("has-cart", name === "commande");
+		}
+		tabs.forEach(function (tab) {
+			tab.addEventListener("click", function () {
+				var name = tab.getAttribute("data-pos-tab");
+				history.replaceState(null, "", name === "commande" ? location.pathname : "#" + name);
+				show(name);
+			});
+		});
+		show(location.hash.slice(1) || "commande");
+	})();
+</script>
+{% if perms.gestion.add_consumptionhistory %}<script src="{% static 'manage.js' %}?v=3.16.0"></script>{% endif %}
 {% endblock %}

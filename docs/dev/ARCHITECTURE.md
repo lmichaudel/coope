@@ -4,10 +4,10 @@
 
 | Chemin | Rôle |
 |---|---|
-| `coopeV3/` | Projet Django : settings, urls racine, vues transverses (home, about, stats, wall of fame, coope-runner), `acl.py` (décorateurs de droits), `utils.py` (`compute_price`), templatetags `vip` (président, messages globaux, documents), commandes `gencontributors` et `seed_demo`. |
-| `gestion/` | Cœur caisse : produits, catégories, fûts, menus, commandes, rechargements, remboursements, stocks, relevés et factures PDF, statistiques de ventes (`stats.py`, vue `salesStats`, perm `gestion.view_consumptionhistory`). `views.py` ≈ 1400 lignes. |
+| `coopeV3/` | Projet Django : settings, urls racine, vues transverses (home, about, stats, wall of fame, coope-runner), `acl.py` (décorateurs de droits), templatetags `vip` (président, messages globaux, documents), commandes `gencontributors` et `seed_demo`. |
+| `gestion/` | Cœur caisse : produits, catégories, menus, commandes, rechargements (et leur annulation), relevés et factures PDF, statistiques de ventes (`stats.py`, vue `salesStats`, perm `gestion.view_consumptionhistory`). `views.py` ≈ 1400 lignes. |
 | `users/` | Utilisateurs (modèle `User` de Django + `Profile`), écoles, cotisations, accès gracieux, bannissements, groupes/droits, export CSV, bulletin d'adhésion PDF. |
-| `preferences/` | `GeneralPreferences` (singleton pk=1), moyens de paiement, types de cotisation, profils de prix, répartitions, propositions d'amélioration. |
+| `preferences/` | `GeneralPreferences` (singleton pk=1), moyens de paiement, types de cotisation, répartitions, propositions d'amélioration. |
 | `search/` | Recherche globale (barre en haut de chaque page). |
 | `templates/` | Templates globaux (`base.html`, `nav.html`, `form.html` générique, pages registration). |
 | `staticfiles/` | Sources statiques (thème HTML5 UP « Stellar », jQuery plugins, Chart.js, `manage.js` = JS de la caisse). `static/` = sortie de `collectstatic` (gitignoré). |
@@ -16,14 +16,15 @@
 ## Modèles principaux
 
 `gestion.models`
-- `Category` (`order = 0` ⇒ masquée de la caisse), `Product` (prix `amount`, `stock`, `use_stocks`,
-  `adherentRequired`, `draft_category` : aucun / pinte / demi / galopin, `deg`, `volume` en cL).
-- `Keg` (fût) → FK `pinte`, `demi`, `galopin` vers `Product`. `stockHold` = fûts en soute.
-  `KegHistory` = une ouverture de fût (`isCurrentKegHistory`, `quantitySold` en L, `amountSold` en €).
+- `Category` (`order = 0` ⇒ masquée de la caisse), `Product` (prix `amount`, `adherentRequired`, `deg`,
+  `volume` en cL). Les pressions (pinte, demi…) sont des produits comme les autres, dans leur catégorie.
+- Fûts (`Keg`, `KegHistory`) et stocks (`Product.stock`, `use_stocks`) ont été supprimés en déc. 2026
+  (migration `gestion/0018`, qui supprime aussi leurs tables et historiques).
 - `Menu` (M2M `articles` → Product), `MenuHistory`.
 - `ConsumptionHistory` (une ligne par vente), `Consumption` (total cumulé par client × produit, sert aux
   classements et graphiques).
-- `Reload` (rechargement), `Refund` (remboursement). Le suivi des pintes prêtées a été supprimé (2026).
+- `Reload` (rechargement). `Refund` (remboursement) n'est plus créé depuis déc. 2026 (on annule un
+  rechargement à la place) : le modèle reste pour l'historique (admin, relevé). Le suivi des pintes prêtées a été supprimé (2026).
 
 `users.models`
 - `Profile` (OneToOne User, créé par signal) : `credit`, `debit`, `cotisationEnd`,
@@ -34,8 +35,9 @@
 
 `preferences.models`
 - `GeneralPreferences` (toujours `get_or_create(pk=1)`), `PaymentMethod` (`affect_balance` ⇒ paiement sur
-  le compte, sinon « direct »), `Cotisation`, `PriceProfile` (paramètres de `compute_price`, un seul
-  `use_for_draft`), `DivideHistory`, `Improvement`.
+  le compte, sinon « direct »), `Cotisation`, `DivideHistory`. `PriceProfile` (calcul de prix) et `Improvement` (suggestions)
+  ont été supprimés en déc. 2026 (migration `preferences/0024`), le moyen « Chèque » aussi (`0025` : supprimé, ou
+  désactivé s'il a déjà servi).
 
 ## Flux d'argent (important)
 
@@ -44,8 +46,8 @@ Le solde n'est **pas recalculé** depuis l'historique : ce sont des compteurs su
 | Opération | Effets |
 |---|---|
 | Rechargement (`gestion:reload` ou dans `order`) | `Reload` + `profile.credit += montant` |
-| Remboursement | `Refund` + `profile.credit -= montant` (refusé si solde insuffisant) |
-| Vente produit (`gestion:order`) | `ConsumptionHistory` + `Consumption.quantity +=` + stock `-=` (si `use_stocks`) + `KegHistory` (pressions : 0,5 / 0,25 / 0,125 L) + `profile.alcohol +=` + `debit +=` si `affect_balance` (sinon rien sur le profil) |
+| Annulation de rechargement (onglet de la caisse ou profil) | `Reload` supprimé + `profile.credit -= montant` (refusé si le solde deviendrait négatif) |
+| Vente produit (`gestion:order`) | `ConsumptionHistory` + `Consumption.quantity +=` + `profile.alcohol +=` + `debit +=` si `affect_balance` (sinon rien sur le profil) |
 | Vente menu | `MenuHistory` + idem pour chaque article |
 | Cotisation | `CotisationHistory` + `cotisationEnd` prolongée + `debit` si payée sur le compte (sinon seulement l'historique) |
 | Annulation (`cancelConsumption`, `cancelMenu`, `cancelReload`, `deleteCotisationHistory`) | Doit défaire **tous** les effets ci-dessus. |
@@ -61,7 +63,7 @@ Réponse spéciale `"fame"` quand le client passe 1000 € de débit (wall of fa
 ## Droits
 
 - Permissions Django standard (`app.add_model`, `view_…`, `change_…`, `delete_…`) + custom :
-  `gestion.open_keg`, `gestion.close_keg`, `users.can_generate_invoices`, `users.can_change_user_perm`,
+  `users.can_generate_invoices`, `users.can_change_user_perm`,
   `preferences.can_divide`.
 - `coopeV3/acl.py` : `active_required` (site désactivable via `GeneralPreferences.is_active`),
   `admin_required` (is_staff), `superuser_required`, `self_or_has_perm(pk, perm)`, `acl_or`, `acl_and`.
@@ -88,11 +90,13 @@ Interface « mobile first » (refonte 2026), sans framework CSS :
 - Les selects d'autocomplétion utilisent DAL (`autocomplete.ModelSelect2(url=…)`) ; les vues
   `*Autocomplete` sont dans `gestion/views.py` et `users/views.py`. Inclure `{{ form.media }}` une seule
   fois par page (additionner les `Media` si plusieurs formulaires, cf. `manage`).
-- Caisse : la vue `manage` construit des `sections` d'articles rendus par `gestion/pos_item.html`
+- Caisse : trois onglets (`data-pos-tab` / `data-pos-panel`, `#recharger` et `#annuler` dans l'URL) : Commande,
+  Recharger un compte, Annuler un rechargement (30 derniers). Pas de barre de catégories.
+  La vue `manage` construit des `sections` d'articles rendus par `gestion/pos_item.html`
   (`data-kind`, `data-pk`, `data-amount`…). `staticfiles/manage.js` gère le panier, la modale de quantité
   (1 par défaut), le rechargement optionnel replié, puis POST `order` ; une réponse commençant par « Impossible » est affichée
   en toast d'erreur et le panier est conservé.
-- Graphiques : Chart.js 2 (`chart.min.js`, `randomColor.js`) sur profils, fûts et statistiques de ventes.
+- Graphiques : Chart.js 2 (`chart.min.js`, `randomColor.js`) sur profils et statistiques de ventes.
 
 ## PDF (LaTeX)
 

@@ -1,7 +1,9 @@
 # CoopeV3 — notes pour Claude
 
 Site de gestion du bar associatif « Coopé Technopôle Metz » : caisse (commandes, rechargements,
-remboursements), adhérents/cotisations, fûts et stocks, génération de PDF (LaTeX).
+annulation de rechargements), adhérents/cotisations, produits et menus, génération de PDF (LaTeX).
+La gestion des fûts et des stocks, les remboursements, les profils/calcul de prix, les suggestions
+d'amélioration et le moyen de paiement Chèque ont été retirés (déc. 2026) : ne pas les réintroduire.
 Django monolithique, rendu serveur + un peu de jQuery. Code et UI en **français**, docstrings en anglais.
 
 Docs détaillées pour le dev :
@@ -45,13 +47,12 @@ Variables : `COOPE_SECRET_KEY`, `COOPE_DEBUG`, `COOPE_ALLOWED_HOSTS`, `COOPE_DB_
   (voir `coopeV3/acl.py`). Garder cet ordre.
 - Les soldes sont des **compteurs dénormalisés** sur `Profile` (`credit`, `debit`) mis à
   jour à la main dans les vues : toute opération ou annulation doit modifier le compteur ET l'historique
-  ET `Consumption` (total par produit) ET `KegHistory` pour les pressions ET le stock. Voir ARCHITECTURE.md.
+  ET `Consumption` (total par produit) ET `profile.alcohol`. Voir ARCHITECTURE.md.
 - Sauvegarder le profil via `user.save()` (un signal `post_save` sur User sauve `user.profile`).
 - `User.__str__` est surchargé (users/models.py) et `Profile.__getattr__` délègue à `User`.
-- Les noms de moyens de paiement `"Espèces"`, `"Lydia"`, `"Chèque"` sont codés en dur dans `gen_releve`.
+- Les noms de moyens de paiement `"Espèces"` et `"Lydia"` sont codés en dur dans `gen_releve`.
 - Les nouvelles migrations : `./venv/bin/python manage.py makemigrations` puis vérifier `make check`.
-- Toute modification d'argent/stock/fût passe par les helpers de `gestion/views.py` (`charge`/`uncharge`,
-  `add_to_keg_history`/`remove_from_keg_history`, `take_from_stock`/`put_back_in_stock`,
+- Toute modification d'argent/consommation passe par les helpers de `gestion/views.py` (`charge`/`uncharge`,
   `add_consumption`/`remove_consumption`, `alcohol_quantity`). Les erreurs métier de `order` sont des
   `OrderError` (message affiché au barman), dans un `transaction.atomic()`.
 - CSRF : `base.html` configure `$.ajaxSetup` avec l'en-tête `X-CSRFToken` pour tout appel jQuery.

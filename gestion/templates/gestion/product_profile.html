@@ -12,8 +12,6 @@
 	<dl class="kv kv--2">
 		<div><dt>Prix de vente</dt><dd>{{ product.amount }} €</dd></div>
 		<div><dt>Catégorie</dt><dd><a href="{% url 'gestion:categoryProfile' product.category.pk %}">{{ product.category }}</a></dd></div>
-		<div><dt>Stock</dt><dd>{% if product.use_stocks %}{{ product.stock }}{% else %}Non suivi{% endif %}</dd></div>
-		<div><dt>Type de pression</dt><dd>{{ product.get_draft_category_display }}</dd></div>
 		<div><dt>Degré</dt><dd>{{ product.deg|floatformat:"-1" }}°</dd></div>
 		<div><dt>Volume</dt><dd>{{ product.volume }} cL</dd></div>
 	</dl>

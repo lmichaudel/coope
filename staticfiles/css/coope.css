@@ -540,15 +540,9 @@ td.actions .btn + .btn, td.actions form + .btn, td.actions .btn + form, td.actio
 .pos-client__balance { font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .pos-client__balance.is-negative { color: var(--red); }
 
-.pos-cats {
-	position: sticky; top: var(--appbar-h); z-index: 20;
-	margin: 0 -.75rem; padding: .5rem .75rem;
-	background: rgba(243, 243, 245, .94);
-	backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-	display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none;
-}
-.pos-cats::-webkit-scrollbar { display: none; }
-.pos-cats .chip { flex: none; }
+.pos-tabs { margin-bottom: 1rem; }
+.pos-tabs button { flex: 1 1 auto; }
+.pos-panel { max-width: 860px; }
 
 .pos-section { scroll-margin-top: calc(var(--appbar-h) + 60px); margin-bottom: 1.25rem; }
 .pos-section > h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin: 0 .25rem .6rem; }
@@ -668,7 +662,6 @@ body.has-cart .bottom-nav { box-shadow: none; }
 	.cart__bar { cursor: default; }
 	.cart__body { display: block; }
 	body.has-cart .page { padding-bottom: 3rem; }
-	.pos-cats { margin: 0; padding: .5rem 0; }
 }
 @media (min-width: 1200px) {
 	.pos-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }

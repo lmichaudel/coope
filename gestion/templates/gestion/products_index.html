@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block entete %}Produits, fûts et menus{% endblock %}
+{% block entete %}Produits et menus{% endblock %}
 {% block content %}
 {% if perms.gestion.add_product or perms.gestion.view_product %}
 <section class="card" id="produits">
@@ -10,7 +10,6 @@
 		<li><a href="{% url 'gestion:searchProduct' %}"><span class="action-list__icon"><i class="fa fa-search"></i></span><span class="action-list__text">Rechercher un produit</span></a></li>
 		<li><a href="{% url 'gestion:productsList' %}"><span class="action-list__icon"><i class="fa fa-list"></i></span><span class="action-list__text">Tous les produits</span></a></li>
 		{% endif %}
-		{% if perms.gestion.change_product %}<li><a href="{% url 'gestion:stocks' %}"><span class="action-list__icon"><i class="fa fa-boxes"></i></span><span class="action-list__text">Stocks</span></a></li>{% endif %}
 	</ul>
 </section>
 {% endif %}
@@ -23,17 +22,6 @@
 		<li><a href="{% url 'gestion:searchCategory' %}"><span class="action-list__icon"><i class="fa fa-search"></i></span><span class="action-list__text">Rechercher une catégorie</span></a></li>
 		<li><a href="{% url 'gestion:categoriesList' %}"><span class="action-list__icon"><i class="fa fa-tags"></i></span><span class="action-list__text">Toutes les catégories</span></a></li>
 		{% endif %}
-	</ul>
-</section>
-{% endif %}
-{% if perms.gestion.add_keg or perms.gestion.open_keg or perms.gestion.close_keg or perms.gestion.view_keg %}
-<section class="card" id="futs">
-	<header class="card-head"><div class="card-head__text"><h2>Fûts</h2></div></header>
-	<ul class="action-list">
-		{% if perms.gestion.open_keg %}<li><a href="{% url 'gestion:openKeg' %}"><span class="action-list__icon"><i class="fa fa-fill-drip"></i></span><span class="action-list__text">Percuter un fût</span></a></li>{% endif %}
-		{% if perms.gestion.close_keg %}<li><a href="{% url 'gestion:closeKeg' %}"><span class="action-list__icon"><i class="fa fa-fill"></i></span><span class="action-list__text">Fermer un fût</span></a></li>{% endif %}
-		{% if perms.gestion.add_keg %}<li><a href="{% url 'gestion:addKeg' %}"><span class="action-list__icon"><i class="fa fa-plus"></i></span><span class="action-list__text">Créer un fût</span></a></li>{% endif %}
-		{% if perms.gestion.view_keg %}<li><a href="{% url 'gestion:kegsList' %}"><span class="action-list__icon"><i class="fa fa-beer"></i></span><span class="action-list__text">Tous les fûts</span></a></li>{% endif %}
 	</ul>
 </section>
 {% endif %}

@@ -28,11 +28,13 @@ class CreateUserForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super().clean()
         email = cleaned_data.get("email")
-        if User.objects.filter(email=email).count() > 0:
-            if User.objects.filter(email=email).count() == 1 and User.objects.get(email=email) == self.user:
-                pass
-            else:
+        if email:
+            others = User.objects.filter(email__iexact=email)
+            if isinstance(self.user, User) and self.user.pk:
+                others = others.exclude(pk=self.user.pk)
+            if others.exists():
                 raise forms.ValidationError("L'adresse email est déjà utilisée")
+        return cleaned_data
 
 class CreateGroupForm(forms.ModelForm):
     """

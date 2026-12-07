@@ -18,11 +18,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from gestion.models import (
-    Category, Consumption, ConsumptionHistory, Keg, KegHistory, Menu, MenuHistory,
-    Product, Refund, Reload,
+    Category, Consumption, ConsumptionHistory, Menu, MenuHistory,
+    Product, Reload,
 )
 from preferences.models import (
-    Cotisation, GeneralPreferences, Improvement, PaymentMethod, PriceProfile,
+    Cotisation, GeneralPreferences, PaymentMethod,
 )
 from users.models import BanishmentHistory, CotisationHistory, School, WhiteListHistory
 
@@ -49,25 +49,22 @@ DEMO_ACCOUNTS = [
 ]
 
 BARMAN_PERMS = [
-    "gestion.add_consumptionhistory", "gestion.add_reload", "gestion.add_refund",
+    "gestion.add_consumptionhistory", "gestion.add_reload",
     "gestion.delete_consumptionhistory", "gestion.delete_menuhistory", "gestion.delete_reload",
-    "gestion.view_product", "gestion.view_keg", "gestion.view_menu", "gestion.view_category",
-    "gestion.open_keg", "gestion.close_keg", "gestion.view_keghistory",
+    "gestion.view_product", "gestion.view_menu", "gestion.view_category",
     "auth.view_user", "auth.add_user",
     "users.add_cotisationhistory", "users.add_whitelisthistory",
     "preferences.view_cotisation",
 ]
 BUREAU_EXTRA_PERMS = [
-    "gestion.add_product", "gestion.change_product", "gestion.view_consumptionhistory", "gestion.add_keg", "gestion.change_keg",
+    "gestion.add_product", "gestion.change_product", "gestion.view_consumptionhistory",
     "gestion.add_menu", "gestion.change_menu", "gestion.add_category", "gestion.change_category",
     "auth.change_user", "auth.view_group", "auth.add_group", "auth.change_group",
     "users.delete_cotisationhistory", "users.add_banishmenthistory", "users.can_generate_invoices",
     "preferences.change_generalpreferences", "preferences.add_cotisation",
     "preferences.change_cotisation", "preferences.view_paymentmethod",
     "preferences.add_paymentmethod", "preferences.change_paymentmethod",
-    "preferences.view_priceprofile", "preferences.add_priceprofile",
-    "preferences.change_priceprofile", "preferences.can_divide",
-    "preferences.view_improvement", "preferences.change_improvement",
+    "preferences.can_divide",
 ]
 
 
@@ -103,7 +100,6 @@ class Command(BaseCommand):
             self.seed_catalog()
             self.seed_users(options["users"])
             self.seed_history()
-            self.seed_improvements()
 
         self.stdout.write(self.style.SUCCESS("Base de démo prête. Comptes de test :"))
         for username, password, _, _, role in DEMO_ACCOUNTS:
@@ -128,22 +124,19 @@ class Command(BaseCommand):
         ))
         self.cotisation_year = Cotisation.objects.create(amount=Decimal("5.00"), duration=365, amount_ptm=Decimal("1.00"))
         self.cotisation_semester = Cotisation.objects.create(amount=Decimal("3.00"), duration=180, amount_ptm=Decimal("0.50"))
-        PriceProfile.objects.create(name="Pressions", a=Decimal("0.20"), b=Decimal("0.40"), c=Decimal("1.00"), alpha=Decimal("5.00"), use_for_draft=True)
-        PriceProfile.objects.create(name="Bouteilles", a=Decimal("0.25"), b=Decimal("0.50"), c=Decimal("1.00"), alpha=Decimal("3.00"))
         self.schools = [School.objects.create(name=n) for n in ["CentraleSupélec", "Georgia Tech Lorraine", "ENIM", "Arts et Métiers", "Autre"]]
 
     def seed_payment_methods(self):
-        # "Espèces", "Lydia" and "Chèque" names are required by gestion.views.gen_releve
+        # "Espèces" and "Lydia" names are required by gestion.views.gen_releve
         self.pm_account = PaymentMethod.objects.create(name="Compte", icon="wallet", affect_balance=True, is_usable_in_reload=False)
         self.pm_cash = PaymentMethod.objects.create(name="Espèces", icon="euro-sign")
         self.pm_lydia = PaymentMethod.objects.create(name="Lydia", icon="mobile-alt")
-        self.pm_cheque = PaymentMethod.objects.create(name="Chèque", icon="money-check", is_usable_in_reload=True)
         self.pm_card = PaymentMethod.objects.create(name="CB", icon="credit-card", is_usable_in_cotisation=False)
 
     # ---------------------------------------------------------------- catalog
 
     def product(self, name, amount, category, **kw):
-        defaults = dict(stock=random.randint(10, 80), volume=0, deg=Decimal("0"), adherentRequired=True)
+        defaults = dict(volume=0, deg=Decimal("0"), adherentRequired=True)
         defaults.update(kw)
         return Product.objects.create(name=name, amount=Decimal(amount), category=category, **defaults)
 
@@ -158,12 +151,12 @@ class Command(BaseCommand):
             self.product("Chimay Bleue", "2.80", bottles, volume=33, deg=Decimal("9.0")),
             self.product("Duvel", "2.50", bottles, volume=33, deg=Decimal("8.5")),
             self.product("Karmeliet", "2.60", bottles, volume=33, deg=Decimal("8.4")),
-            self.product("Orval", "3.00", bottles, volume=33, deg=Decimal("6.2"), stock=2),
+            self.product("Orval", "3.00", bottles, volume=33, deg=Decimal("6.2")),
         ]
         self.softs = [
             self.product("Coca", "1.00", softs, volume=33, adherentRequired=False),
             self.product("Ice Tea", "1.00", softs, volume=33, adherentRequired=False),
-            self.product("Eau", "0.50", softs, volume=50, adherentRequired=False, use_stocks=False),
+            self.product("Eau", "0.50", softs, volume=50, adherentRequired=False),
         ]
         self.food = [
             self.product("Croque-monsieur", "1.50", food, adherentRequired=False, needQuantityButton=True),
@@ -173,28 +166,10 @@ class Command(BaseCommand):
             self.product("Bonbons", "0.10", food, adherentRequired=False, needQuantityButton=True, showingMultiplier=10),
         ]
 
-        self.kegs = []
-        for name, price, deg, active, galopin in [
-            ("Kwak", "95.00", "8.4", True, True),
-            ("Grimbergen", "80.00", "6.7", True, False),
-            ("Cuvée des Trolls", "100.00", "7.0", False, False),
-        ]:
-            pinte = self.product("Pinte " + name, "3.20", draft, volume=50, deg=Decimal(deg), use_stocks=False,
-                                 draft_category=Product.DRAFT_PINTE, is_active=active)
-            demi = self.product("Demi " + name, "1.60", draft, volume=25, deg=Decimal(deg), use_stocks=False,
-                                draft_category=Product.DRAFT_DEMI, is_active=active)
-            gal = None
-            if galopin:
-                gal = self.product("Galopin " + name, "0.80", draft, volume=13, deg=Decimal(deg), use_stocks=False,
-                                   draft_category=Product.DRAFT_GALOPIN, is_active=active)
-            keg = Keg.objects.create(name="Fût " + name, stockHold=random.randint(1, 3), amount=Decimal(price),
-                                     capacity=30, pinte=pinte, demi=demi, galopin=gal, is_active=active, deg=Decimal(deg))
-            if active:
-                # a closed previous keg, and the current one
-                KegHistory.objects.create(keg=keg, quantitySold=Decimal("29.50"), amountSold=Decimal("188.80"),
-                                          closingDate=self.now - timedelta(days=10), isCurrentKegHistory=False)
-                KegHistory.objects.create(keg=keg)
-                self.kegs.append(keg)
+        self.drafts = []
+        for name, deg, active in [("Kwak", "8.4", True), ("Grimbergen", "6.7", True), ("Cuvée des Trolls", "7.0", False)]:
+            self.drafts.append(self.product("Pinte " + name, "3.20", draft, volume=50, deg=Decimal(deg), is_active=active))
+            self.drafts.append(self.product("Demi " + name, "1.60", draft, volume=25, deg=Decimal(deg), is_active=active))
 
         menu = Menu.objects.create(name="Menu Croque + Soft", amount=Decimal("2.20"), is_active=True)
         menu.articles.set([self.food[0], self.softs[0]])
@@ -284,16 +259,6 @@ class Command(BaseCommand):
         consumption, _ = Consumption.objects.get_or_create(customer=user, product=product)
         consumption.quantity += quantity
         consumption.save()
-        if product.use_stocks:
-            product.stock = max(0, product.stock - quantity)
-            product.save()
-        liters = {Product.DRAFT_PINTE: "0.5", Product.DRAFT_DEMI: "0.25", Product.DRAFT_GALOPIN: "0.125"}.get(product.draft_category)
-        if liters:
-            kh = KegHistory.objects.get(isCurrentKegHistory=True, keg__in=Keg.objects.filter(
-                **{{Product.DRAFT_PINTE: "pinte", Product.DRAFT_DEMI: "demi", Product.DRAFT_GALOPIN: "galopin"}[product.draft_category]: product}))
-            kh.quantitySold += Decimal(liters) * quantity
-            kh.amountSold += amount
-            kh.save()
         user.profile.alcohol += Decimal(quantity * float(product.deg) * product.volume * 0.79 / 10 / 1000)
         if pm.affect_balance:
             user.profile.debit += amount
@@ -301,12 +266,10 @@ class Command(BaseCommand):
 
     def seed_history(self):
         barman, admin = self.accounts["barman"], self.accounts["admin"]
-        sellable = self.bottles + self.softs + self.food
-        for keg in self.kegs:
-            sellable += [p for p in (keg.pinte, keg.demi, keg.galopin) if p]
+        sellable = self.bottles + self.softs + self.food + [p for p in self.drafts if p.is_active]
         for user in self.members:
             for _ in range(random.randint(1, 4)):
-                self.reload(user, Decimal(random.choice([5, 10, 10, 20, 50])), random.choice([self.pm_cash, self.pm_lydia, self.pm_cheque]),
+                self.reload(user, Decimal(random.choice([5, 10, 10, 20, 50])), random.choice([self.pm_cash, self.pm_lydia]),
                             random.choice([barman, admin]), self.at(random.randint(1, 120)))
             for _ in range(random.randint(0, 25)):
                 product = random.choice(sellable)
@@ -318,19 +281,10 @@ class Command(BaseCommand):
         star = self.accounts["membre"]
         self.reload(star, Decimal("1500"), self.pm_lydia, admin, self.at(200))
         for _ in range(80):
-            self.consume(star, random.choice(self.bottles + [self.kegs[0].pinte]), 5, self.pm_account, barman, self.at(random.randint(0, 180)))
-        mh = MenuHistory.objects.create(customer=star, quantity=1, paymentMethod=self.pm_cash, menu=self.menus[0],
-                                        amount=self.menus[0].amount, coopeman=barman)
-        Refund.objects.create(customer=star, amount=Decimal("5"), coopeman=admin)
-        star.profile.credit -= Decimal("5")
-        star.save()
-        # restock after the fake history (Orval stays low to test the stock error)
-        for product in Product.objects.filter(use_stocks=True):
-            product.stock = 2 if product.name == "Orval" else random.randint(20, 60)
-            product.save()
-
-    def seed_improvements(self):
-        Improvement.objects.create(title="Le bouton annuler ne marche pas", mode=Improvement.BUG,
-                                   description="Démo : rapport de bug.", coopeman=self.accounts["barman"])
-        Improvement.objects.create(title="Mode sombre", mode=Improvement.NEWFEATURE,
-                                   description="Démo : nouvelle fonctionnalité.", coopeman=self.accounts["membre"], seen=True)
+            self.consume(star, random.choice(self.bottles + [self.drafts[0]]), 5, self.pm_account, barman, self.at(random.randint(0, 180)))
+        MenuHistory.objects.create(customer=star, quantity=1, paymentMethod=self.pm_cash, menu=self.menus[0],
+                                   amount=self.menus[0].amount, coopeman=barman)
+        for article in self.menus[0].articles.all():
+            consumption, _ = Consumption.objects.get_or_create(customer=star, product=article)
+            consumption.quantity += 1
+            consumption.save()

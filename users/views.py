@@ -2,7 +2,7 @@ from django.views.decorators.http import require_POST
 from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.contrib.auth.models import User, Group, Permission
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.http import urlsafe_base64_encode, url_has_allowed_host_and_scheme
 from django.db.models import ProtectedError
@@ -30,7 +30,7 @@ import os
 
 from django_tex.views import render_to_pdf
 from coopeV3.charts import pie_chart
-from coopeV3.acl import admin_required, superuser_required, self_or_has_perm, active_required, AutocompleteAccessMixin
+from coopeV3.acl import admin_required, superuser_required, self_or_has_perm, active_required, acl_or, AutocompleteAccessMixin
 from .models import CotisationHistory, WhiteListHistory, School, BanishmentHistory
 from .forms import CreateUserForm, LoginForm, CreateGroupForm, EditGroupForm, SelectUserForm, GroupsEditForm, EditPasswordForm, addCotisationHistoryForm, addCotisationHistoryForm, addWhiteListHistoryForm, SelectNonAdminUserForm, SelectNonSuperUserForm, SchoolForm, ExportForm, addBanishmentHistoryForm
 from gestion.models import Reload, Consumption, ConsumptionHistory, MenuHistory
@@ -167,7 +167,7 @@ def createUser(request):
     """
     Displays a :class:`~users.forms.CreateUserForm` to create a user (:class:`django.contrib.auth.models.User`).
     """
-    form = CreateUserForm(request.POST or None, user=User.objects.none())
+    form = CreateUserForm(request.POST or None)
     if(form.is_valid()):
         user = form.save(commit=False)
         user.save()
@@ -252,6 +252,7 @@ def editPassword(request, pk):
             if authenticate(username=user.username, password = form.cleaned_data['password']) is not None:
                 user.set_password(form.cleaned_data['password2'])
                 user.save()
+                update_session_auth_hash(request, user)
                 messages.success(request, "Votre mot de passe a bien été modifié.")
                 return redirect(reverse('users:profile', kwargs={'pk':pk}))
             else:
@@ -276,7 +277,7 @@ def editUser(request, pk):
 
 @active_required
 @login_required
-@permission_required('auth.view_user')
+@acl_or('auth.view_user', 'gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.delete_reload')
 def getUser(request, pk):
     """
     Get requested user (:class:`django.contrib.auth.models.User`) and return username, balance and is_adherent in JSON format.
@@ -757,7 +758,7 @@ class ActiveUsersAutocomplete(AutocompleteAccessMixin, autocomplete.Select2Query
     """
     Autocomplete for active users (:class:`django.contrib.auth.models.User`).
     """
-    permissions = ('auth.view_user', 'gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.add_refund')
+    permissions = ('auth.view_user', 'gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.delete_reload')
     def get_queryset(self):
         qs = User.objects.filter(is_active=True)
         if self.q:

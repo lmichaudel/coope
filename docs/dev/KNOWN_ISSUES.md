@@ -8,21 +8,60 @@
 - La déconnexion (`users:logout`) reste en GET (utilisée aussi par la déconnexion automatique en JS).
 
 ### Performance
-- `Product.ranking` : une requête par utilisateur. `stats`, l'export CSV
+- `stats`, l'export CSV
   « adhérents » et `Profile.rank` chargent tous les users en Python.
 - `User.__str__` appelle `profile.is_adherent` (requête bannissements) — coûteux dans les listes.
 
 ### Dette / vieillot
 - Soldes dénormalisés (`credit`/`debit`) modifiés à la main : risque de dérive.
   Les opérations sont maintenant centralisées dans des helpers de `gestion/views.py`
-  (`charge`, `uncharge`, `add_to_keg_history`, `remove_from_keg_history`, `take_from_stock`, …).
+  (`charge`, `uncharge`, `add_consumption`, `remove_consumption`, `alcohol_quantity`).
 - `Profile.__getattr__` qui délègue à `User` ; `User.add_to_class("__str__", …)`.
 - Nommage incohérent (camelCase / snake_case, champ `Reload.PaymentMethod` en majuscule,
   route `swicthActivateMenu`, champ de formulaire `client_address_fisrt_line`).
-- `gen_releve` ne totalise que les moyens de paiement nommés « Espèces », « Lydia », « Chèque ».
+- `gen_releve` ne totalise que les moyens de paiement nommés « Espèces » et « Lydia ».
 - Annuler un menu se base sur ses articles **actuels** (si le menu a été modifié depuis la vente,
-  le stock / les fûts remis à jour ne correspondent pas exactement).
+  les consommations / l'alcool remis à jour ne correspondent pas exactement ; idem pour les stats de ventes).
+- Les permissions `gestion.open_keg` / `close_keg` / `*_keg*` des fûts supprimés restent en base tant que
+  `manage.py remove_stale_contenttypes` n'a pas été lancé (elles ne servent plus à rien).
 - `docs/_build/` (Sphinx généré) versionné ; Font Awesome 5.6.3 via CDN.
+
+## Simplification de la caisse et du menu (déc. 2026)
+
+- Moyen de paiement « Chèque » retiré : migration `preferences/0025` (supprimé, ou désactivé s'il a déjà servi),
+  plus de ligne Chèques dans le relevé ni dans la démo.
+- Caisse en onglets : Commande / Recharger un compte / Annuler un rechargement ; barre de catégories
+  (Pressions, Bouteilles…) supprimée.
+- Remboursement remplacé par l'annulation d'un rechargement (vue `refund`, `RefundForm` supprimés ; le modèle
+  `Refund` reste pour l'historique et le relevé). L'accès caisse se fait par `add_consumptionhistory`,
+  `add_reload` ou `delete_reload` (plus `add_refund`).
+- Supprimés : suggestions d'amélioration (`Improvement`), profils de prix (`PriceProfile`) et calcul de prix
+  (`coopeV3/utils.py`) : migration `preferences/0024` (**supprime leurs tables**).
+- Pied de page : lien Facebook retiré, « © 2026 Coopé Technopôle Metz ».
+- Au passage : `gestion:reload` en `@require_POST`, montant 0 refusé, message d'erreur détaillé ;
+  `cancelReload` accepte un `next` (vérifié) pour revenir sur l'onglet.
+
+## Retrait des fûts et des stocks (déc. 2026)
+
+- Supprimés : modèles `Keg` / `KegHistory`, champs `Product.stock`, `use_stocks`, `draft_category`,
+  `PriceProfile.use_for_draft`, pages et entrées de menu « Fûts » et « Stocks », section fûts de la recherche,
+  des chiffres clés et de l'index produits. Migrations `gestion/0018` et `preferences/0023`
+  (**suppriment les tables et l'historique des fûts : sauvegarder la base avant `migrate`**).
+- Les pressions sont des produits normaux, affichés dans leur catégorie en caisse s'ils sont actifs.
+- Les validateurs `isPinte`/`isDemi`/`isGalopin` ont été retirés des anciennes migrations (sans effet sur le schéma).
+
+Bugs corrigés au passage :
+- **Commande** : payload malformé (`order` non liste, `pk` non numérique, ligne sans quantité…),
+  rechargement `NaN`/`Infinity` ou à `pk` invalide → 500 ; rechargement payé « sur le compte » (moyen
+  `affect_balance` + `is_usable_in_reload`) créditait de l'argent à partir de rien (aussi dans `ReloadForm`) ;
+  montant de rechargement non arrondi au centime (crédit ≠ montant enregistré).
+- **Caisse** : un barman sans `auth.view_user` ne pouvait pas sélectionner de client (`getUser` refusé).
+- **Utilisateurs** : impossible de créer un 2ᵉ compte sans e-mail (« adresse déjà utilisée ») ; unicité de
+  l'e-mail sensible à la casse ; changer son mot de passe déconnectait.
+- **Classement par produit** : un produit jamais vendu affichait l'onglet « Dépenses » au lieu d'un classement vide ;
+  `Product.ranking` faisait une requête par utilisateur (une seule requête maintenant).
+- **Admin** : recherche dans « Consommations totales » et « Historiques de menu » → 500 (`search_fields` sur des FK).
+- **Démo** : le menu vendu dans `seed_demo` ne comptait pas ses articles dans les consommations.
 
 ## Corrigé (déc. 2026)
 

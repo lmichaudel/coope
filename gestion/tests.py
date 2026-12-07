@@ -9,9 +9,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from gestion.models import (
-    Category, Consumption, ConsumptionHistory, Keg, KegHistory, Menu, MenuHistory, Product, Reload,
+    Category, Consumption, ConsumptionHistory, Menu, MenuHistory, Product, Reload,
 )
-from preferences.models import Cotisation, GeneralPreferences, PaymentMethod, PriceProfile
+from preferences.models import Cotisation, GeneralPreferences, PaymentMethod
 
 
 def give_perms(user, *codes):
@@ -22,7 +22,7 @@ def give_perms(user, *codes):
 
 class CoopeTestCase(TestCase):
     """
-    Small catalog: one bottle, one soft, one keg (pinte/demi/galopin) and a menu.
+    Small catalog: one bottle, one soft, a draft beer (pinte/demi) and a menu.
     """
 
     def setUp(self):
@@ -32,13 +32,10 @@ class CoopeTestCase(TestCase):
         self.lydia = PaymentMethod.objects.create(name="Lydia")
         self.cotisation = Cotisation.objects.create(amount=Decimal("5"), duration=365)
         cat = Category.objects.create(name="Bières", order=1)
-        self.bottle = Product.objects.create(name="Duvel", amount=Decimal("2.50"), category=cat, stock=10, volume=33, deg=Decimal("8.5"))
-        self.soft = Product.objects.create(name="Coca", amount=Decimal("1.00"), category=cat, stock=10, adherentRequired=False)
-        self.pinte = Product.objects.create(name="Pinte Kwak", amount=Decimal("3.20"), category=cat, use_stocks=False, volume=50, deg=Decimal("8"), draft_category=Product.DRAFT_PINTE)
-        self.demi = Product.objects.create(name="Demi Kwak", amount=Decimal("1.60"), category=cat, use_stocks=False, volume=25, deg=Decimal("8"), draft_category=Product.DRAFT_DEMI)
-        self.galopin = Product.objects.create(name="Galopin Kwak", amount=Decimal("0.80"), category=cat, use_stocks=False, volume=13, deg=Decimal("8"), draft_category=Product.DRAFT_GALOPIN)
-        self.keg = Keg.objects.create(name="Fût Kwak", amount=Decimal("90"), pinte=self.pinte, demi=self.demi, galopin=self.galopin, is_active=True)
-        self.keg_history = KegHistory.objects.create(keg=self.keg)
+        self.bottle = Product.objects.create(name="Duvel", amount=Decimal("2.50"), category=cat, volume=33, deg=Decimal("8.5"))
+        self.soft = Product.objects.create(name="Coca", amount=Decimal("1.00"), category=cat, adherentRequired=False)
+        self.pinte = Product.objects.create(name="Pinte Kwak", amount=Decimal("3.20"), category=cat, volume=50, deg=Decimal("8"))
+        self.demi = Product.objects.create(name="Demi Kwak", amount=Decimal("1.60"), category=cat, volume=25, deg=Decimal("8"))
         self.menu = Menu.objects.create(name="Menu", amount=Decimal("3.00"), is_active=True)
         self.menu.articles.set([self.bottle, self.pinte])
 
@@ -72,29 +69,24 @@ class OrderTests(CoopeTestCase):
     def test_product_order(self):
         self.assertEqual(self.order(order=[(self.bottle, 2)]), "La commande a bien été effectuée")
         self.assertEqual(self.profile().balance, Decimal("45.00"))
-        self.bottle.refresh_from_db()
-        self.assertEqual(self.bottle.stock, 8)
         self.assertEqual(Consumption.objects.get(product=self.bottle).quantity, 2)
+        self.assertEqual(self.profile().alcohol, Decimal("0.04"))
 
     def test_menu_is_charged_at_menu_price(self):
         self.assertEqual(self.order(order=[(self.soft, 1)], menus=[(self.menu, 2)]), "La commande a bien été effectuée")
         # 1 soft + 2 menus at 3.00 (not the price of the soft or of the articles)
         self.assertEqual(self.profile().balance, Decimal("43.00"))
         self.assertEqual(MenuHistory.objects.get().amount, Decimal("6.00"))
-        self.keg_history.refresh_from_db()
-        self.assertEqual(self.keg_history.quantitySold, Decimal("1.00"))
-        self.assertEqual(self.keg_history.amountSold, Decimal("6.40"))
         self.assertEqual(Consumption.objects.get(product=self.pinte).quantity, 2)
 
     def test_menu_alone(self):
         self.assertEqual(self.order(menus=[(self.menu, 1)]), "La commande a bien été effectuée")
         self.assertEqual(self.profile().balance, Decimal("47.00"))
 
-    def test_draft_updates_keg_history(self):
-        self.order(order=[(self.pinte, 1), (self.demi, 1), (self.galopin, 2)])
-        self.keg_history.refresh_from_db()
-        self.assertEqual(self.keg_history.quantitySold, Decimal("1.00"))
-        self.assertEqual(self.keg_history.amountSold, Decimal("6.40"))
+    def test_draft_products_are_plain_products(self):
+        self.assertEqual(self.order(order=[(self.pinte, 1), (self.demi, 2)]), "La commande a bien été effectuée")
+        self.assertEqual(self.profile().balance, Decimal("43.60"))
+        self.assertEqual(Consumption.objects.get(product=self.demi).quantity, 2)
 
     def test_negative_quantity_is_refused(self):
         self.assertIn("Quantité invalide", self.order(order=[(self.bottle, -3)]))
@@ -103,9 +95,8 @@ class OrderTests(CoopeTestCase):
     def test_insufficient_balance_rolls_back(self):
         self.assertIn("Solde insuffisant", self.order(order=[(self.bottle, 3), (self.pinte, 20)]))
         self.assertEqual(self.profile().balance, Decimal("50"))
-        self.bottle.refresh_from_db()
-        self.assertEqual(self.bottle.stock, 10)
         self.assertFalse(ConsumptionHistory.objects.exists())
+        self.assertFalse(Consumption.objects.exists())
 
     def test_adherent_required(self):
         self.client_user.profile.cotisationEnd = None
@@ -119,8 +110,6 @@ class OrderTests(CoopeTestCase):
 
     def test_direct_purchase_with_reload_in_the_same_order(self):
         # balance 50 €: 30 Duvel (75 €) go through on the account if 25 € are reloaded in cash at the same time
-        self.bottle.stock = 100
-        self.bottle.save()
         self.assertEqual(self.order(order=[(self.bottle, 30)]), "Impossible d'effectuer la transaction : Solde insuffisant")
         reload = [{"value": 25, "quantity": 1, "payment_method": self.cash.pk}]
         self.assertEqual(self.order(order=[(self.bottle, 30)], reloads=reload), "La commande a bien été effectuée")
@@ -134,6 +123,31 @@ class OrderTests(CoopeTestCase):
         self.cash.save()
         self.assertIn("Moyen de paiement invalide", self.order(pm=self.cash, order=[(self.soft, 1)]))
 
+    def test_malformed_payloads_are_refused(self):
+        base = {"user": self.client_user.pk, "paymentMethod": self.account.pk, "order": "[]", "menus": "[]", "cotisations": "[]", "reloads": "[]"}
+        for field, value in [("order", '{"a": 1}'), ("order", "3"), ("order", '[{"pk": "x", "quantity": 1}]'),
+                             ("order", '[{"quantity": 1}]'), ("order", '[{"pk": %d}]' % self.bottle.pk), ("menus", '["x"]'),
+                             ("reloads", '[{"value": NaN, "quantity": 1, "payment_method": %d}]' % self.cash.pk),
+                             ("reloads", '[{"value": Infinity, "quantity": 1, "payment_method": %d}]' % self.cash.pk),
+                             ("reloads", '[{"value": 5, "quantity": 1, "payment_method": "x"}]'), ("user", "²")]:
+            with self.subTest(field=field, value=value):
+                response = self.c.post(reverse("gestion:order"), dict(base, **{field: value}))
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.content.decode().startswith("Impossible"))
+        self.assertEqual(self.profile().balance, Decimal("50"))
+
+    def test_reload_paid_with_the_account_is_refused(self):
+        self.account.is_usable_in_reload = True
+        self.account.save()
+        reload = [{"value": 100, "quantity": 1, "payment_method": self.account.pk}]
+        self.assertIn("ne peut pas être utilisé", self.order(order=[(self.soft, 1)], reloads=reload))
+        self.assertEqual(self.profile().balance, Decimal("50"))
+
+    def test_reload_amount_is_rounded_to_the_cent(self):
+        self.order(reloads=[{"value": "10.004", "quantity": 1, "payment_method": self.cash.pk}])
+        self.assertEqual(Reload.objects.get().amount, Decimal("10.00"))
+        self.assertEqual(self.profile().balance, Decimal("60.00"))
+
     def test_csrf_is_enforced(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.barman)
@@ -142,31 +156,14 @@ class OrderTests(CoopeTestCase):
 
 class CancelTests(CoopeTestCase):
 
-    def test_cancel_galopin_decreases_keg_history(self):
-        self.order(order=[(self.galopin, 2)])
+    def test_cancel_consumption(self):
+        self.order(order=[(self.pinte, 2)])
         ch = ConsumptionHistory.objects.get()
         self.c.post(reverse("gestion:cancelConsumption", args=[ch.pk]))
-        self.keg_history.refresh_from_db()
-        self.assertEqual(self.keg_history.quantitySold, Decimal("0"))
-        self.assertEqual(self.keg_history.amountSold, Decimal("0"))
+        self.assertFalse(ConsumptionHistory.objects.exists())
+        self.assertEqual(Consumption.objects.get(product=self.pinte).quantity, 0)
         self.assertEqual(self.profile().balance, Decimal("50"))
         self.assertEqual(self.profile().alcohol, Decimal("0"))
-
-    def test_cancel_after_keg_closed_targets_the_right_history(self):
-        self.order(order=[(self.pinte, 1)])
-        ch = ConsumptionHistory.objects.get()
-        # close and reopen the keg
-        self.keg_history.refresh_from_db()
-        self.assertEqual(self.keg_history.quantitySold, Decimal("0.50"))
-        self.keg_history.isCurrentKegHistory = False
-        self.keg_history.closingDate = timezone.now()
-        self.keg_history.save()
-        new_history = KegHistory.objects.create(keg=self.keg)
-        self.c.post(reverse("gestion:cancelConsumption", args=[ch.pk]))
-        self.keg_history.refresh_from_db()
-        new_history.refresh_from_db()
-        self.assertEqual(self.keg_history.quantitySold, Decimal("0"))
-        self.assertEqual(new_history.quantitySold, Decimal("0"))
 
     def test_cancel_menu(self):
         self.order(menus=[(self.menu, 1)])
@@ -176,26 +173,36 @@ class CancelTests(CoopeTestCase):
         self.assertFalse(MenuHistory.objects.exists())
         self.assertEqual(self.profile().balance, Decimal("50"))
         self.assertEqual(self.profile().alcohol, Decimal("0"))
-        self.bottle.refresh_from_db()
-        self.assertEqual(self.bottle.stock, 10)
         self.assertEqual(Consumption.objects.get(product=self.bottle).quantity, 0)
-        self.keg_history.refresh_from_db()
-        self.assertEqual(self.keg_history.quantitySold, Decimal("0"))
 
 
-class KegAndProductTests(CoopeTestCase):
+class ProductTests(CoopeTestCase):
 
-    def test_add_keg_creates_a_real_galopin(self):
-        PriceProfile.objects.create(name="P", a=Decimal("0.2"), b=Decimal("0.4"), c=Decimal("1"), alpha=Decimal("5"), use_for_draft=True)
+    def test_kegs_and_stocks_are_gone(self):
+        from django.urls import NoReverseMatch
+        for name in ("kegsList", "addKeg", "openKeg", "closeKeg", "stocks", "updateStock"):
+            with self.subTest(name=name), self.assertRaises(NoReverseMatch):
+                reverse("gestion:" + name)
+
+    def test_product_ranking(self):
+        other = User.objects.create_user("other", password="other")
+        Consumption.objects.create(customer=self.client_user, product=self.bottle, quantity=3)
+        Consumption.objects.create(customer=other, product=self.bottle, quantity=5)
+        Consumption.objects.create(customer=self.barman, product=self.bottle, quantity=0)
+        self.assertEqual(self.bottle.ranking, [(other, 5), (self.client_user, 3)])
+
+    def test_ranking_with_unsold_product_shows_the_product_tab(self):
+        response = self.c.post(reverse("gestion:ranking"), {"product": self.soft.pk})
+        self.assertEqual(response.context["product_ranking"], [])
+        self.assertContains(response, '<section class="card" data-panel="produit">')
+
+    def test_admin_search_on_consumptions(self):
         admin = User.objects.create_superuser("admin", password="admin")
         c = Client()
         c.force_login(admin)
-        c.post(reverse("gestion:addKeg"), {
-            "name": "Fût Chouffe", "stockHold": 1, "amount": "90", "capacity": 30, "deg": "8",
-            "category": Category.objects.first().pk, "create_galopin": "on",
-        })
-        keg = Keg.objects.get(name="Fût Chouffe")
-        self.assertEqual(keg.galopin.draft_category, Product.DRAFT_GALOPIN)
+        for model in ("consumption", "menuhistory"):
+            with self.subTest(model=model):
+                self.assertEqual(c.get("/admin/gestion/%s/" % model, {"q": "client"}).status_code, 200)
 
     def test_get_product(self):
         data = self.c.get(reverse("gestion:getProduct", args=[self.pinte.pk])).json()
@@ -231,6 +238,11 @@ class KegAndProductTests(CoopeTestCase):
 
 class ManagePageTests(CoopeTestCase):
 
+    def test_draft_products_are_shown_in_their_category(self):
+        response = self.c.get(reverse("gestion:manage"))
+        self.assertContains(response, 'data-kind="product" data-pk="%d"' % self.pinte.pk)
+        self.assertNotContains(response, "Pressions")
+
     def test_active_menus_are_displayed(self):
         response = self.c.get(reverse("gestion:manage"))
         self.assertContains(response, 'data-kind="menu" data-pk="%d"' % self.menu.pk)
@@ -243,6 +255,51 @@ class ManagePageTests(CoopeTestCase):
         reload_methods = list(response.context["reload_methods"])
         self.assertIn(self.cash, reload_methods)
         self.assertNotIn(self.account, reload_methods)
+
+    def test_tabs_and_no_category_bar(self):
+        give_perms(self.barman, "gestion.add_reload", "gestion.delete_reload")
+        response = self.c.get(reverse("gestion:manage"))
+        for tab in ("commande", "recharger", "annuler"):
+            self.assertContains(response, 'data-pos-tab="%s"' % tab)
+        self.assertNotContains(response, "pos-cats")
+        self.assertNotContains(response, "Rembourser")
+
+    def test_reload_and_cancel_from_the_cash_register(self):
+        give_perms(self.barman, "gestion.add_reload", "gestion.delete_reload")
+        response = self.c.post(reverse("gestion:reload"), {"customer": self.client_user.pk, "amount": "20", "PaymentMethod": self.cash.pk})
+        self.assertEqual(response.url, reverse("gestion:manage") + "#recharger")
+        self.assertEqual(self.profile().balance, Decimal("70"))
+        reload = Reload.objects.get()
+        self.assertContains(self.c.get(reverse("gestion:manage")), reverse("gestion:cancelReload", args=[reload.pk]))
+        response = self.c.post(reverse("gestion:cancelReload", args=[reload.pk]), {"next": reverse("gestion:manage") + "#annuler"})
+        self.assertEqual(response.url, reverse("gestion:manage") + "#annuler")
+        self.assertFalse(Reload.objects.exists())
+        self.assertEqual(self.profile().balance, Decimal("50"))
+
+    def test_zero_reload_is_refused(self):
+        give_perms(self.barman, "gestion.add_reload")
+        self.c.post(reverse("gestion:reload"), {"customer": self.client_user.pk, "amount": "0", "PaymentMethod": self.cash.pk})
+        self.assertFalse(Reload.objects.exists())
+
+    def test_cancel_reload_ignores_external_next(self):
+        give_perms(self.barman, "gestion.delete_reload")
+        reload = Reload.objects.create(customer=self.client_user, amount=Decimal("5"), PaymentMethod=self.cash, coopeman=self.barman)
+        response = self.c.post(reverse("gestion:cancelReload", args=[reload.pk]), {"next": "https://evil.example/"})
+        self.assertEqual(response.url, reverse("users:profile", args=[self.client_user.pk]))
+
+    def test_removed_features(self):
+        from django.urls import NoReverseMatch
+        for name in ("gestion:refund", "gestion:compute-price", "preferences:priceProfilesIndex",
+                     "preferences:addImprovement", "preferences:improvementsIndex"):
+            with self.subTest(name=name), self.assertRaises(NoReverseMatch):
+                reverse(name)
+
+    def test_footer(self):
+        c = Client()
+        c.force_login(self.client_user)
+        response = c.get(reverse("users:profile", args=[self.client_user.pk]))
+        self.assertContains(response, "© 2026 Coopé Technopôle Metz")
+        self.assertNotContains(response, "facebook")
 
 
 class PieChartTests(TestCase):
@@ -267,14 +324,12 @@ class PostOnlyTests(CoopeTestCase):
     """
     URLS = [
         ("gestion:cancelReload", 1), ("gestion:cancelConsumption", 1), ("gestion:cancelMenu", 1),
-        ("gestion:switchActivate", 1), ("gestion:switchActivateMenu", 1), ("gestion:openDirectKeg", 1),
-        ("gestion:closeDirectKeg", 1), ("gestion:updateStock", 1),
+        ("gestion:switchActivate", 1), ("gestion:switchActivateMenu", 1),
         ("users:deleteGroup", 1), ("users:removeRight", 1, 1), ("users:removeUser", 1, 1),
         ("users:removeAdmin", 1), ("users:removeSuperuser", 1), ("users:deleteCotisationHistory", 1),
         ("users:switchActivateUser", 1), ("users:deleteSchool", 1),
         ("preferences:deleteCotisation", 1), ("preferences:deletePaymentMethod", 1),
-        ("preferences:deletePriceProfile", 1), ("preferences:changeImprovementState", 1),
-        ("preferences:deleteImprovement", 1),
+        ("gestion:reload",),
     ]
 
     def test_get_is_refused(self):

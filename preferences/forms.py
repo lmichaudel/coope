@@ -1,7 +1,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 
-from .models import Cotisation, PaymentMethod, GeneralPreferences, PriceProfile, Improvement
+from .models import Cotisation, PaymentMethod, GeneralPreferences
 
 class CotisationForm(forms.ModelForm):
     """
@@ -26,14 +26,6 @@ class PaymentMethodForm(forms.ModelForm):
         model = PaymentMethod
         fields = "__all__"
 
-class PriceProfileForm(forms.ModelForm):
-    """
-    Form to add and edit :class:`~preferences.models.PriceProfile`.
-    """
-    class Meta:
-        model = PriceProfile
-        fields = "__all__"
-
 class GeneralPreferencesForm(forms.ModelForm):
     """
     Form to edit the :class:`~preferences.models.GeneralPreferences`.
@@ -49,12 +41,3 @@ class GeneralPreferencesForm(forms.ModelForm):
             'treasurer': forms.TextInput(attrs={'placeholder': 'Trésorier'}),
             'phoenixTM_responsible': forms.TextInput(attrs={'placeholder': 'Responsable Phœnix Technopôle Metz'})
         }
-
-
-class ImprovementForm(forms.ModelForm):
-    """
-    Form to create an improvement
-    """
-    class Meta:
-        model = Improvement
-        fields = ["title", "mode", "description"]

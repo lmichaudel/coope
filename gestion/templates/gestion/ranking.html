@@ -2,12 +2,12 @@
 {% block entete %}Classement{% endblock %}
 {% block content %}
 <div class="segmented" role="tablist" style="margin-bottom:1rem">
-	<button type="button" role="tab" data-tab="debit" class="{% if not product_ranking %}is-active{% endif %}"><i class="fa fa-euro-sign"></i>&nbsp;Dépenses</button>
+	<button type="button" role="tab" data-tab="debit" class="{% if not show_product_ranking %}is-active{% endif %}"><i class="fa fa-euro-sign"></i>&nbsp;Dépenses</button>
 	<button type="button" role="tab" data-tab="alcool"><i class="fa fa-beer"></i>&nbsp;Alcool</button>
-	<button type="button" role="tab" data-tab="produit" class="{% if product_ranking %}is-active{% endif %}"><i class="fa fa-cube"></i>&nbsp;Par produit</button>
+	<button type="button" role="tab" data-tab="produit" class="{% if show_product_ranking %}is-active{% endif %}"><i class="fa fa-cube"></i>&nbsp;Par produit</button>
 </div>
 
-<section class="card" data-panel="debit"{% if product_ranking %} hidden{% endif %}>
+<section class="card" data-panel="debit"{% if show_product_ranking %} hidden{% endif %}>
 	<header class="card-head"><div class="card-head__text"><h2>Plus gros consommateurs</h2><p>Classement selon le montant dépensé sur le compte.</p></div></header>
 	<ol class="action-list">
 		{% for customer in bestBuyers %}
@@ -33,7 +33,7 @@
 	</ol>
 </section>
 
-<section class="card" data-panel="produit"{% if not product_ranking %} hidden{% endif %}>
+<section class="card" data-panel="produit"{% if not show_product_ranking %} hidden{% endif %}>
 	<header class="card-head"><div class="card-head__text"><h2>Classement par produit</h2><p>Qui a le plus consommé un produit donné ?</p></div></header>
 	<form action="" method="post" class="form-auto">
 		{% csrf_token %}

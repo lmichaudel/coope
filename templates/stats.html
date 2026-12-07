@@ -26,7 +26,6 @@
 	<div class="stats">
 		<div class="stat"><div class="stat__label">Produits actifs</div><div class="stat__value">{{ active_products.count }}</div><div class="stat__hint">sur {{ products.count }}</div></div>
 		<div class="stat"><div class="stat__label">Catégories affichées</div><div class="stat__value">{{ categories_shown.count }}</div><div class="stat__hint">sur {{ categories.count }}</div></div>
-		<div class="stat"><div class="stat__label">Fûts percutés</div><div class="stat__value">{{ active_kegs.count }}</div></div>
 		<div class="stat"><div class="stat__label">Menus</div><div class="stat__value">{{ menus.count }}</div></div>
 	</div>
 	{% if perms.gestion.view_consumptionhistory %}<a class="btn" href="{% url 'gestion:salesStats' %}"><i class="fa fa-chart-line"></i> Statistiques de ventes détaillées</a>{% endif %}

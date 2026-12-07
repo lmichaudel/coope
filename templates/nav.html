@@ -14,19 +14,13 @@
 	<a class="drawer__link" href="{% url 'users:profile' request.user.pk %}"><i class="fa fa-user"></i> Mon profil</a>
 	<a class="drawer__link" href="{% url 'gestion:ranking' %}"><i class="fa fa-trophy"></i> Classement</a>
 
-	{% if perms.gestion.add_consumptionhistory or perms.gestion.add_refund or perms.gestion.add_reload or perms.gestion.change_product or perms.gestion.view_product or perms.gestion.view_keg or perms.gestion.view_menu or perms.gestion.add_product or perms.gestion.add_keg or perms.gestion.add_menu or perms.gestion.view_consumptionhistory %}
+	{% if perms.gestion.add_consumptionhistory or perms.gestion.delete_reload or perms.gestion.add_reload or perms.gestion.view_product or perms.gestion.add_product or perms.gestion.view_category or perms.gestion.add_category or perms.gestion.view_menu or perms.gestion.add_menu or perms.gestion.view_consumptionhistory %}
 	<div class="drawer__group">Bar</div>
-	{% if perms.gestion.add_consumptionhistory or perms.gestion.add_refund or perms.gestion.add_reload %}
+	{% if perms.gestion.add_consumptionhistory or perms.gestion.delete_reload or perms.gestion.add_reload %}
 	<a class="drawer__link" href="{% url 'gestion:manage' %}"><i class="fa fa-cash-register"></i> Caisse</a>
 	{% endif %}
-	{% if perms.gestion.view_product or perms.gestion.add_product or perms.gestion.add_keg or perms.gestion.view_keg or perms.gestion.change_keg or perms.gestion.view_menu or perms.gestion.add_menu %}
-	<a class="drawer__link" href="{% url 'gestion:productsIndex' %}"><i class="fa fa-dolly-flatbed"></i> Produits, fûts et menus</a>
-	{% endif %}
-	{% if perms.gestion.view_keg %}
-	<a class="drawer__link" href="{% url 'gestion:kegsList' %}"><i class="fa fa-beer"></i> Fûts</a>
-	{% endif %}
-	{% if perms.gestion.change_product %}
-	<a class="drawer__link" href="{% url 'gestion:stocks' %}"><i class="fa fa-boxes"></i> Stocks</a>
+	{% if perms.gestion.view_product or perms.gestion.add_product or perms.gestion.view_category or perms.gestion.add_category or perms.gestion.view_menu or perms.gestion.add_menu %}
+	<a class="drawer__link" href="{% url 'gestion:productsIndex' %}"><i class="fa fa-dolly-flatbed"></i> Produits et menus</a>
 	{% endif %}
 	{% if perms.gestion.view_consumptionhistory %}
 	<a class="drawer__link" href="{% url 'gestion:salesStats' %}"><i class="fa fa-chart-line"></i> Statistiques de ventes</a>
@@ -43,7 +37,7 @@
 	{% endif %}
 	{% endif %}
 
-	{% if request.user.is_staff or perms.preferences.change_generalpreferences or perms.preferences.can_divide or perms.users.can_generate_invoices or perms.preferences.view_paymentmethod or perms.preferences.view_priceprofile or perms.preferences.view_improvement %}
+	{% if request.user.is_staff or perms.preferences.change_generalpreferences or perms.preferences.can_divide or perms.users.can_generate_invoices or perms.preferences.view_paymentmethod %}
 	<div class="drawer__group">Administration</div>
 	{% if perms.preferences.change_generalpreferences %}
 	<a class="drawer__link" href="{% url 'preferences:generalPreferences' %}"><i class="fa fa-sliders-h"></i> Réglages du site</a>
@@ -61,17 +55,9 @@
 	{% if perms.preferences.view_paymentmethod %}
 	<a class="drawer__link" href="{% url 'preferences:paymentMethodsIndex' %}"><i class="fa fa-credit-card"></i> Moyens de paiement</a>
 	{% endif %}
-	{% if perms.preferences.view_priceprofile %}
-	<a class="drawer__link" href="{% url 'preferences:priceProfilesIndex' %}"><i class="fa fa-tags"></i> Profils de prix</a>
-	<a class="drawer__link" href="{% url 'gestion:compute-price' %}"><i class="fa fa-calculator"></i> Calcul de prix</a>
-	{% endif %}
-	{% if perms.preferences.view_improvement %}
-	<a class="drawer__link" href="{% url 'preferences:improvementsIndex' %}"><i class="fa fa-lightbulb"></i> Suggestions reçues</a>
-	{% endif %}
 	{% endif %}
 
 	<div class="drawer__group">Aide</div>
-	<a class="drawer__link" href="{% url 'preferences:addImprovement' %}"><i class="fa fa-bug"></i> Suggérer une amélioration</a>
 	<a class="drawer__link" href="{% url 'about' %}"><i class="fa fa-info-circle"></i> À propos</a>
 	<a class="drawer__link" href="{% url 'users:logout' %}"><i class="fa fa-sign-out-alt"></i> Se déconnecter</a>
 	{% else %}

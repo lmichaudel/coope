@@ -27,6 +27,33 @@ class UsersTests(CoopeTestCase):
         c.force_login(self.client_user)
         c.post(reverse("users:editPassword", args=[self.client_user.pk]), {"password": "client", "password1": "nouveau-mdp-42", "password2": "nouveau-mdp-42"})
         self.assertTrue(User.objects.get(pk=self.client_user.pk).check_password("nouveau-mdp-42"))
+        # the member stays logged in
+        self.assertEqual(c.get(reverse("users:profile", args=[self.client_user.pk])).status_code, 200)
+
+    def test_several_accounts_without_email(self):
+        School.objects.create(name="École")
+        give_perms(self.barman, "auth.add_user")
+        school = School.objects.get(name="École")
+        for username in ("sansmail1", "sansmail2"):
+            self.c.post(reverse("users:createUser"), {"username": username, "first_name": "A", "last_name": "B", "email": "", "school": school.pk})
+        self.assertEqual(User.objects.filter(username__startswith="sansmail").count(), 2)
+
+    def test_email_must_be_unique_case_insensitive(self):
+        School.objects.create(name="École")
+        give_perms(self.barman, "auth.add_user")
+        self.client_user.email = "client@coope.test"
+        self.client_user.save()
+        school = School.objects.get(name="École")
+        self.c.post(reverse("users:createUser"), {"username": "copie", "first_name": "A", "last_name": "B", "email": "CLIENT@coope.test", "school": school.pk})
+        self.assertFalse(User.objects.filter(username="copie").exists())
+
+    def test_cash_register_can_read_client_without_view_user(self):
+        barman = User.objects.create_user("barman2", password="barman2")
+        give_perms(barman, "gestion.add_consumptionhistory")
+        c = Client()
+        c.force_login(barman)
+        data = c.get(reverse("users:getUser", args=[self.client_user.pk])).json()
+        self.assertEqual(data["balance"], 50.0)
 
     def test_add_superuser_makes_staff(self):
         admin = User.objects.create_superuser("admin", password="admin")

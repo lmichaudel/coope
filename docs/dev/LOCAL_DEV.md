@@ -27,7 +27,7 @@ Options : `./venv/bin/python manage.py seed_demo --flush --users 100 --seed 1`.
 |---|---|---|
 | `admin` | `admin` | superuser (tout) |
 | `bureau` | `bureau` | staff + groupe *Bureau* (gestion produits, prefs, cotisations…) |
-| `barman` | `barman` | groupe *Barmen* (caisse, rechargements, annulations, fûts) |
+| `barman` | `barman` | groupe *Barmen* (caisse, rechargements, annulations) |
 | `membre` | `membre` | adhérent, gros consommateur (> 1000 €, wall of fame) |
 | `nonadherent` | `nonadherent` | pas de cotisation (ne peut acheter que les softs/bouffe) |
 | `banni` | `banni` | cotisation valide mais bannissement en cours |
@@ -36,12 +36,11 @@ Plus ~40 membres aléatoires (mot de passe `password`), certains adhérents, cer
 
 ## Données de démo
 
-- Moyens de paiement : Compte (affecte le solde), Espèces, Lydia, Chèque, CB.
+- Moyens de paiement : Compte (affecte le solde), Espèces, Lydia, CB.
 - Catégories Pressions / Bouteilles / Softs / Bouffe (+ « Hors bar » masquée).
-- 3 fûts (Kwak avec galopin et Grimbergen percutés, Cuvée des Trolls en soute), un menu,
-  2 types de cotisation, profils de prix, propositions d'amélioration.
-- Historique de rechargements et consommations sur ~4 mois. L'Orval a un stock de 2
-  (pour tester l'erreur de stock).
+- Pressions (pinte/demi Kwak et Grimbergen actives, Cuvée des Trolls inactive), un menu,
+  2 types de cotisation.
+- Historique de rechargements et consommations sur ~4 mois.
 
 ## Astuces
 

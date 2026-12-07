@@ -10,31 +10,30 @@ from django.http import HttpResponseRedirect, QueryDict
 from django.db import transaction
 from django.conf import settings
 from django.db.models import Q
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from datetime import datetime, timedelta
 
 from django_tex.views import render_to_pdf
 from coopeV3.charts import pie_chart
 from coopeV3.acl import active_required, acl_or, admin_required, AutocompleteAccessMixin
-from coopeV3.utils import compute_price
 
 import csv
 import json
 from dal import autocomplete
 from decimal import Decimal, InvalidOperation
 import os
-from math import floor, ceil
 
-from .forms import ReloadForm, RefundForm, ProductForm, CreateKegForm, EditKegForm, MenuForm, GestionForm, SearchMenuForm, SearchProductForm, SelectPositiveKegForm, SelectActiveKegForm, GenerateReleveForm, CategoryForm, SearchCategoryForm, GenerateInvoiceForm, ComputePriceForm, SalesStatsForm
-from .models import Product, Menu, Keg, ConsumptionHistory, KegHistory, Consumption, MenuHistory, Reload, Refund, Category
+from .forms import ReloadForm, ProductForm, MenuForm, GestionForm, SearchMenuForm, SearchProductForm, GenerateReleveForm, CategoryForm, SearchCategoryForm, GenerateInvoiceForm, SalesStatsForm
+from .models import Product, Menu, ConsumptionHistory, Consumption, MenuHistory, Reload, Refund, Category
 from users.models import School
-from preferences.models import PaymentMethod, GeneralPreferences, Cotisation, DivideHistory, PriceProfile
+from preferences.models import PaymentMethod, GeneralPreferences, Cotisation, DivideHistory
 from users.models import CotisationHistory
 from .stats import compute_sales_stats, StatsError
 
 @active_required
 @login_required
-@acl_or('gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.add_refund')
+@acl_or('gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.delete_reload')
 def manage(request):
     """
     Displays the manage view (cash register).
@@ -43,25 +42,16 @@ def manage(request):
     pay_buttons = PaymentMethod.objects.filter(is_active=True)
     gestion_form = GestionForm(request.POST or None)
     reload_form = ReloadForm(request.POST or None)
-    refund_form = RefundForm(request.POST or None)
 
-    def product_item(product, draft=False):
+    def product_item(product):
         return {
             "kind": "product", "pk": product.pk, "name": product.name, "amount": product.amount,
             "adherent": product.adherentRequired,
-            "draft": draft,
         }
 
     sections = []
-    draft_items = []
-    for keg in Keg.objects.filter(is_active=True).select_related("pinte", "demi", "galopin"):
-        for product in (keg.pinte, keg.demi, keg.galopin):
-            if product:
-                draft_items.append(product_item(product, draft=True))
-    if draft_items:
-        sections.append({"id": "pos-pression", "title": "Pressions", "items": draft_items})
     for category in Category.objects.exclude(order=0).order_by('order'):
-        items = [product_item(p) for p in category.active_products.filter(draft_category=Product.DRAFT_NONE).order_by("name")]
+        items = [product_item(p) for p in category.active_products.order_by("name")]
         if items:
             sections.append({"id": "pos-cat-%d" % category.pk, "title": category.name, "items": items})
     menu_items = []
@@ -81,8 +71,9 @@ def manage(request):
     return render(request, "gestion/manage.html", {
         "gestion_form": gestion_form,
         "reload_form": reload_form,
-        "refund_form": refund_form,
-        "forms_media": gestion_form.media + reload_form.media + refund_form.media,
+        "forms_media": gestion_form.media + reload_form.media,
+        "last_reloads": Reload.objects.select_related("customer", "PaymentMethod", "coopeman").order_by("-date")[:30]
+            if request.user.has_perm("gestion.delete_reload") else [],
         "sections": sections,
         "cotisation_items": cotisation_items,
         # everything is charged to the account; an optional reload (cash, Lydia…) is added to the same order
@@ -96,80 +87,11 @@ class OrderError(Exception):
     """
 
 
-DRAFT_KEG_FIELDS = {
-    Product.DRAFT_PINTE: ("pinte", Decimal("0.5")),
-    Product.DRAFT_DEMI: ("demi", Decimal("0.25")),
-    Product.DRAFT_GALOPIN: ("galopin", Decimal("0.125")),
-}
-"""
-For each draft category: the :class:`~gestion.models.Keg` field pointing to the product and the volume (in liters) of one unit.
-"""
-
-
 def alcohol_quantity(product, quantity):
     """
     Return the quantity of alcohol (as stored in :attr:`users.models.Profile.alcohol`) contained in ``quantity`` ``product``.
     """
     return Decimal(quantity * float(product.deg) * product.volume * 0.79 / 10 / 1000).quantize(Decimal("0.01"))
-
-
-def add_to_keg_history(product, quantity, amount):
-    """
-    Add ``quantity`` units of the draft ``product`` (and ``amount`` euros) to the current
-    :class:`~gestion.models.KegHistory` of its active :class:`~gestion.models.Keg`. Does nothing for non draft products.
-    """
-    if product.draft_category not in DRAFT_KEG_FIELDS:
-        return
-    field, liters = DRAFT_KEG_FIELDS[product.draft_category]
-    keg = Keg.objects.filter(is_active=True, **{field: product}).first()
-    kegHistory = KegHistory.objects.filter(keg=keg, isCurrentKegHistory=True).first() if keg else None
-    if kegHistory is None:
-        raise OrderError("Fût non actif (" + product.name + ")")
-    kegHistory.quantitySold += liters * quantity
-    kegHistory.amountSold += amount
-    kegHistory.save()
-
-
-def remove_from_keg_history(product, quantity, amount, date):
-    """
-    Remove ``quantity`` units of the draft ``product`` (and ``amount`` euros) from the
-    :class:`~gestion.models.KegHistory` that was open at ``date`` (when the sale was made).
-    Does nothing for non draft products or if no keg history matches.
-    """
-    if product.draft_category not in DRAFT_KEG_FIELDS:
-        return
-    field, liters = DRAFT_KEG_FIELDS[product.draft_category]
-    histories = KegHistory.objects.filter(keg__in=Keg.objects.filter(**{field: product}))
-    kegHistory = (
-        histories.filter(openingDate__lte=date).filter(Q(closingDate__isnull=True) | Q(closingDate__gte=date)).order_by('-openingDate').first()
-        or histories.filter(isCurrentKegHistory=True).first()
-        or histories.order_by('-openingDate').first()
-    )
-    if kegHistory is None:
-        return
-    kegHistory.quantitySold -= liters * quantity
-    kegHistory.amountSold -= amount
-    kegHistory.save()
-
-
-def take_from_stock(product, quantity):
-    """
-    Decrease the stock of ``product`` if it uses stocks.
-    """
-    if product.use_stocks:
-        if product.stock < quantity:
-            raise OrderError("Le stock du produit " + product.name + " n'autorise pas l'opération")
-        product.stock -= quantity
-        product.save()
-
-
-def put_back_in_stock(product, quantity):
-    """
-    Increase the stock of ``product`` if it uses stocks.
-    """
-    if product.use_stocks:
-        product.stock += quantity
-        product.save()
 
 
 def charge(user, paymentMethod, amount):
@@ -223,6 +145,19 @@ def parse_quantity(value):
     return quantity
 
 
+def get_line_object(model, line, key="pk"):
+    """
+    Return the ``model`` instance whose primary key is ``line[key]`` (a line of the posted order).
+    """
+    if not isinstance(line, dict):
+        raise OrderError("Erreur du post.")
+    try:
+        pk = int(line[key])
+    except (KeyError, TypeError, ValueError):
+        raise OrderError("Erreur du post.")
+    return get_object_or_404(model, pk=pk)
+
+
 @active_required
 @login_required
 @permission_required('gestion.add_consumptionhistory')
@@ -235,11 +170,11 @@ def order(request):
             for key in ("user", "paymentMethod", "order", "menus", "cotisations", "reloads"):
                 if key not in request.POST:
                     raise OrderError("Erreur du post.")
-            user = User.objects.filter(pk=request.POST['user']).first() if request.POST['user'].isdigit() else None
+            user = User.objects.filter(pk=request.POST['user']).first() if request.POST['user'].isdecimal() else None
             if user is None:
                 raise OrderError("Impossible de récupérer l'utilisateur")
             previous_debit = user.profile.debit
-            paymentMethod = PaymentMethod.objects.filter(pk=request.POST['paymentMethod'], is_active=True).first() if request.POST['paymentMethod'].isdigit() else None
+            paymentMethod = PaymentMethod.objects.filter(pk=request.POST['paymentMethod'], is_active=True).first() if request.POST['paymentMethod'].isdecimal() else None
             if paymentMethod is None:
                 raise OrderError("Moyen de paiement invalide")
             try:
@@ -250,9 +185,13 @@ def order(request):
             except ValueError:
                 raise OrderError("Erreur du post.")
             # Load and validate every line before touching anything
-            order = [(get_object_or_404(Product, pk=o["pk"]), parse_quantity(o["quantity"])) for o in order]
-            menus = [(get_object_or_404(Menu, pk=m["pk"]), parse_quantity(m["quantity"])) for m in menus]
-            cotisations = [(get_object_or_404(Cotisation, pk=c["pk"]), parse_quantity(c["quantity"])) for c in cotisations]
+            if not all(isinstance(lines, list) for lines in (order, menus, cotisations, reloads)):
+                raise OrderError("Erreur du post.")
+            order = [(get_line_object(Product, o), parse_quantity(o.get("quantity"))) for o in order]
+            menus = [(get_line_object(Menu, m), parse_quantity(m.get("quantity"))) for m in menus]
+            cotisations = [(get_line_object(Cotisation, c), parse_quantity(c.get("quantity"))) for c in cotisations]
+            if not all(isinstance(r, dict) for r in reloads):
+                raise OrderError("Erreur du post.")
             order = [(p, q) for p, q in order if q > 0]
             menus = [(m, q) for m, q in menus if q > 0]
             cotisations = [(c, q) for c, q in cotisations if q > 0]
@@ -266,10 +205,14 @@ def order(request):
                     raise OrderError("Rechargement invalide")
                 if reload_quantity == 0:
                     continue
+                if not reload_amount.is_finite():
+                    raise OrderError("Rechargement invalide")
+                reload_amount = reload_amount.quantize(Decimal("0.01"))
                 if reload_amount <= 0:
                     raise OrderError("Impossible d'effectuer un rechargement négatif")
-                reload_payment_method = get_object_or_404(PaymentMethod, pk=reload["payment_method"])
-                if not reload_payment_method.is_usable_in_reload or not reload_payment_method.is_active:
+                reload_payment_method = get_line_object(PaymentMethod, reload, "payment_method")
+                # a reload paid with the account itself would create money out of nothing
+                if not reload_payment_method.is_usable_in_reload or not reload_payment_method.is_active or reload_payment_method.affect_balance:
                     raise OrderError("Le moyen de paiement ne peut pas être utilisé pour les rechargements.")
                 Reload.objects.create(customer=user, amount=reload_amount, PaymentMethod=reload_payment_method, coopeman=request.user)
                 user.profile.credit += reload_amount
@@ -295,8 +238,6 @@ def order(request):
                 raise OrderError("N'est pas adhérent et devrait l'être.")
             for product, quantity in order:
                 amount = product.amount * quantity
-                add_to_keg_history(product, quantity, amount)
-                take_from_stock(product, quantity)
                 add_consumption(user, product, quantity)
                 ConsumptionHistory.objects.create(customer=user, quantity=quantity, paymentMethod=paymentMethod, product=product, amount=amount, coopeman=request.user)
                 user.profile.alcohol += alcohol_quantity(product, quantity)
@@ -307,8 +248,6 @@ def order(request):
                 charge(user, paymentMethod, amount)
                 for article in menu.articles.all():
                     add_consumption(user, article, quantity)
-                    add_to_keg_history(article, quantity, article.amount * quantity)
-                    take_from_stock(article, quantity)
                     user.profile.alcohol += alcohol_quantity(article, quantity)
             user.save()
             if user.profile.debit >= 1000 and previous_debit < 1000:
@@ -319,6 +258,7 @@ def order(request):
     except OrderError as e:
         return HttpResponse("Impossible d'effectuer la transaction : " + str(e))
 
+@require_POST
 @active_required
 @login_required
 @permission_required('gestion.add_reload')
@@ -326,7 +266,7 @@ def reload(request):
     """
     Displays a :class:`Reload form <gestion.forms.reloadForm>`.
     """
-    reload_form = ReloadForm(request.POST or None)
+    reload_form = ReloadForm(request.POST)
     if reload_form.is_valid():
         reload_entry = reload_form.save(commit=False)
         reload_entry.coopeman = request.user
@@ -337,8 +277,8 @@ def reload(request):
         user.save()
         messages.success(request, "Le compte de " + user.username + " a été crédité de " + str(amount) + " €.")
     else:
-        messages.error(request, "Le rechargement a échoué.")
-    return redirect(reverse('gestion:manage'))
+        messages.error(request, "Le rechargement a échoué : " + " ".join(e for errors in reload_form.errors.values() for e in errors))
+    return redirect(reverse('gestion:manage') + "#recharger")
 
 @require_POST
 @active_required
@@ -359,32 +299,11 @@ def cancel_reload(request, pk):
         messages.success(request, "Le rechargement a bien été annulé.")
     else:
         messages.error(request, "Impossible d'annuler le rechargement. Le solde deviendrait négatif.")
-    return HttpResponseRedirect(request.META.get('HTTP_REFERER', '/'))
+    next_url = request.POST.get("next") or request.META.get('HTTP_REFERER')
+    if not next_url or not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        next_url = reverse('users:profile', kwargs={'pk': reload_entry.customer.pk})
+    return HttpResponseRedirect(next_url)
 
-
-@active_required
-@login_required
-@permission_required('gestion.add_refund')
-def refund(request):
-    """
-    Displays a :class:`Refund form <gestion.forms.RefundForm>`.
-    """
-    refund_form = RefundForm(request.POST or None)
-    if refund_form.is_valid():
-        user = refund_form.cleaned_data['customer']
-        amount = refund_form.cleaned_data['amount']
-        if amount <= user.profile.balance:
-            refund_entry = refund_form.save(commit = False)
-            refund_entry.coopeman = request.user
-            refund_entry.save()
-            user.profile.credit -= amount
-            user.save()
-            messages.success(request, "Le compte de " + user.username + " a été remboursé de " + str(amount) + " €.")
-        else:
-            messages.error(request, "Impossible de rembourser " + str(amount) + " € à " + user.username + " : son solde n'est que de " + str(user.profile.balance) + " €.")
-    else:
-        messages.error(request, "Le remboursement a échoué.")
-    return redirect(reverse('gestion:manage'))
 
 @require_POST
 @active_required
@@ -405,8 +324,6 @@ def cancel_consumption(request, pk):
         user.profile.alcohol -= alcohol_quantity(product, consumption.quantity)
         user.save()
         remove_consumption(user, product, consumption.quantity)
-        put_back_in_stock(product, consumption.quantity)
-        remove_from_keg_history(product, consumption.quantity, consumption.amount, consumption.date)
         consumption.delete()
     messages.success(request, "La consommation a bien été annulée.")
     return redirect(reverse('users:profile', kwargs={'pk': user.pk}))
@@ -429,8 +346,6 @@ def cancel_menu(request, pk):
         uncharge(user, menu_history.paymentMethod, menu_history.amount)
         for article in menu_history.menu.articles.all():
             remove_consumption(user, article, quantity)
-            put_back_in_stock(article, quantity)
-            remove_from_keg_history(article, quantity, article.amount * quantity, menu_history.date)
             user.profile.alcohol -= alcohol_quantity(article, quantity)
         user.save()
         menu_history.delete()
@@ -441,7 +356,7 @@ def cancel_menu(request, pk):
 
 @active_required
 @login_required
-@acl_or('gestion.add_product', 'gestion.view_product', 'gestion.add_keg', 'gestion.view_keg', 'gestion.change_keg', 'gestion.view_menu', 'gestion.add_menu')
+@acl_or('gestion.add_product', 'gestion.view_product', 'gestion.add_category', 'gestion.view_category', 'gestion.view_menu', 'gestion.add_menu')
 def productsIndex(request):
     """
     Displays the products manage static page.
@@ -565,323 +480,6 @@ class ActiveProductsAutocomplete(AutocompleteAccessMixin, autocomplete.Select2Qu
             qs = qs.filter(name__icontains=self.q)
         return qs
 
-@require_POST
-@active_required
-@login_required
-@permission_required('gestion.change_product')
-def update_stock(request, pk):
-    product = get_object_or_404(Product, pk=pk)
-    try:
-        stock = int(request.POST.get("stock", ""))
-    except ValueError:
-        return HttpResponse("Stock invalide", status=400)
-    if product.use_stocks:
-        product.stock = stock
-        product.save()
-    return HttpResponse("Le stock a bien été mis à jour")
-
-@active_required
-@login_required
-@permission_required('gestion.change_product')
-def stocks(request):
-    """
-    View to update stocks of active products
-    """
-    categories = Category.objects.exclude(order=0).order_by("order")
-    return render(request, "gestion/stocks.html", {"categories": categories})
-
-########## Kegs ##########
-
-@active_required
-@login_required
-@permission_required('gestion.add_keg')
-def addKeg(request):
-    """
-    Displays a :class:`gestion.forms.CreateKegForm` to add a :class:`gestion.models.Keg`.
-    """
-    form = CreateKegForm(request.POST or None)
-    if form.is_valid():
-        try:
-            price_profile = PriceProfile.objects.get(use_for_draft=True)
-        except:
-            messages.error(request, "Aucun profil de prix n'est défini pour les pressions.")
-            return redirect(reverse('preferences:priceProfilesIndex'))
-        keg = form.save(commit=False)
-        pinte_price = compute_price(form.cleaned_data["amount"]/(2*form.cleaned_data["capacity"]), price_profile.a, price_profile.b, price_profile.c, price_profile.alpha)
-        pinte_price = ceil(10*pinte_price)/10
-        name = form.cleaned_data["name"][4:]
-        create_galopin = form.cleaned_data["create_galopin"]
-        pinte = Product(
-            name = "Pinte " + name,
-            amount = pinte_price,
-            stock = 0,
-            category = form.cleaned_data["category"],
-            needQuantityButton = False,
-            is_active = True,
-            volume = 50,
-            deg = form.cleaned_data["deg"],
-            adherentRequired = True,
-            showingMultiplier = 1,
-            draft_category = Product.DRAFT_PINTE,
-            use_stocks=False,
-        )
-        pinte.save()
-        keg.pinte = pinte
-        demi = Product(
-            name = "Demi " + name,
-            amount = ceil(5*pinte_price)/10,
-            stock = 0,
-            category = form.cleaned_data["category"],
-            needQuantityButton = False,
-            is_active = True,
-            volume = 25,
-            deg = form.cleaned_data["deg"],
-            adherentRequired = True,
-            showingMultiplier = 1,
-            draft_category = Product.DRAFT_DEMI,
-            use_stocks=False,
-        )
-        demi.save()
-        keg.demi = demi
-        if create_galopin:
-            galopin = Product(
-                name = "Galopin " + name,
-                amount = ceil(2.5 * pinte_price)/10,
-                stock = 0,
-                category = form.cleaned_data["category"],
-                needQuantityButton = False,
-                is_active = True,
-                volume = 13,
-                deg = form.cleaned_data["deg"],
-                adherentRequired = True,
-                showingMultiplier = 1,
-                draft_category = Product.DRAFT_GALOPIN,
-                use_stocks=False,
-            )
-            galopin.save()
-            keg.galopin = galopin
-        keg = form.save()
-        messages.success(request, "Le fût " + keg.name + " a bien été ajouté.")
-        return redirect(reverse('gestion:kegsList'))
-    return render(request, "form.html", {"form":form, "form_title": "Nouveau fût", "form_button": "Créer le fût", "form_button_icon": "plus-square"})
-
-@active_required
-@login_required
-@permission_required('gestion.change_keg')
-def editKeg(request, pk):
-    """
-    Displays a :class:`gestion.forms.EditKegForm` to edit a :class:`gestion.models.Keg`.
-
-    pk
-        The primary key of the :class:`gestion.models.Keg` to edit.
-    """
-    keg = get_object_or_404(Keg, pk=pk)
-    form = EditKegForm(request.POST or None, instance=keg)
-    if(form.is_valid()):
-        try:
-            price_profile = PriceProfile.objects.get(use_for_draft=True)
-        except:
-            messages.error(request, "Aucun profil de prix n'est défini pour les pressions.")
-            return redirect(reverse('preferences:priceProfilesIndex'))
-        keg = form.save()
-        # Update produtcs
-        name = form.cleaned_data["name"][4:]
-        pinte_price = compute_price(keg.amount/(2*keg.capacity), price_profile.a, price_profile.b, price_profile.c, price_profile.alpha)
-        pinte_price = ceil(10*pinte_price)/10
-        keg.pinte.deg = keg.deg
-        keg.pinte.amount = pinte_price
-        keg.pinte.name = "Pinte " + name
-        keg.pinte.save()
-        keg.demi.deg = keg.deg
-        keg.demi.amount = ceil(5*pinte_price)/10
-        keg.demi.name = "Demi " + name
-        keg.demi.save()
-        if(keg.galopin):
-            keg.galopin.deg = keg.deg
-            keg.galopin.amount = ceil(2.5 * pinte_price)/10
-            keg.galopin.name = "Galopin " + name
-            keg.galopin.save()
-        messages.success(request, "Le fût a bien été modifié.")
-        return redirect(reverse('gestion:kegsList'))
-    return render(request, "form.html", {"form": form, "form_title": "Modifier le fût", "form_button": "Enregistrer", "form_button_icon": "pencil-alt"})
-
-@active_required
-@login_required
-@permission_required('gestion.open_keg')
-def openKeg(request):
-    """
-    Displays a :class:`gestion.forms.SelectPositiveKegForm` to open a :class:`gestion.models.Keg`.
-    """
-    form = SelectPositiveKegForm(request.POST or None)
-    if(form.is_valid()):
-        keg = form.cleaned_data['keg']
-        previousKegHistory = KegHistory.objects.filter(keg=keg).filter(isCurrentKegHistory=True)
-        for pkh in previousKegHistory:
-            pkh.isCurrentKegHistory = False
-            pkh.closingDate = timezone.now()
-            pkh.save()
-        kegHistory = KegHistory(keg = keg)
-        kegHistory.save()
-        keg.stockHold -= 1
-        keg.is_active = True
-        keg.save()
-        if keg.pinte:
-            keg.pinte.is_active = True
-            keg.pinte.save()
-        if keg.demi:
-            keg.demi.is_active = True
-            keg.demi.save()
-        if keg.galopin:
-            keg.galopin.is_active = True
-            keg.galopin.save()
-        messages.success(request, "Le fût a bien été percuté.")
-        return redirect(reverse('gestion:kegsList'))
-    return render(request, "form.html", {"form": form, "form_title": "Percuter un fût", "form_button": "Percuter", "form_button_icon": "fill-drip"})
-
-@require_POST
-@active_required
-@login_required
-@permission_required('gestion.open_keg')
-def openDirectKeg(request, pk):
-    """
-    Opens a class:`gestion.models.Keg`.
-
-    pk
-        The primary key of the class:`gestion.models.Keg` to open.
-    """
-    keg = get_object_or_404(Keg, pk=pk)
-    if(keg.stockHold > 0):
-        previousKegHistory = KegHistory.objects.filter(keg=keg).filter(isCurrentKegHistory=True)
-        for pkh in previousKegHistory:
-            pkh.isCurrentKegHistory = False
-            pkh.closingDate = timezone.now()
-            pkh.save()
-        kegHistory = KegHistory(keg = keg)
-        kegHistory.save()
-        keg.stockHold -= 1
-        keg.is_active = True
-        keg.save()
-        if keg.pinte:
-            keg.pinte.is_active = True
-            keg.pinte.save()
-        if keg.demi:
-            keg.demi.is_active = True
-            keg.demi.save()
-        if keg.galopin:
-            keg.galopin.is_active = True
-            keg.galopin.save()
-        messages.success(request, "Le fût a bien été percuté.")
-    else:
-        messages.error(request, "Il n'y a plus de fût de ce type en réserve.")
-    return redirect(reverse('gestion:kegsList'))
-
-@active_required
-@login_required
-@permission_required('gestion.close_keg')
-def closeKeg(request):
-    """
-    Displays a :class:`gestion.forms.SelectPositiveKegForm` to open a :class:`gestion.models.Keg`.
-    """
-    form = SelectActiveKegForm(request.POST or None)
-    if(form.is_valid()):
-        keg = form.cleaned_data['keg']
-        kegHistory = get_object_or_404(KegHistory, keg=keg, isCurrentKegHistory=True)
-        kegHistory.isCurrentKegHistory = False
-        kegHistory.closingDate = timezone.now()
-        kegHistory.save()
-        keg.is_active = False
-        keg.save()
-        if keg.pinte:
-            keg.pinte.is_active = False
-            keg.pinte.save()
-        if keg.demi:
-            keg.demi.is_active = False
-            keg.demi.save()
-        if keg.galopin:
-            keg.galopin.is_active = False
-            keg.galopin.save()
-        messages.success(request, "Le fût a bien été fermé.")
-        return redirect(reverse('gestion:kegsList'))
-    return render(request, "form.html", {"form": form, "form_title": "Fermer un fût", "form_button": "Fermer le fût", "form_button_icon": "fill"})
-
-@require_POST
-@active_required
-@login_required
-@permission_required('gestion.close_keg')
-def closeDirectKeg(request, pk):
-    """
-    Closes a class:`gestion.models.Keg`.
-
-    pk
-        The primary key of the class:`gestion.models.Keg` to open.
-    """
-    keg = get_object_or_404(Keg, pk=pk)
-    if keg.is_active:
-        kegHistory = get_object_or_404(KegHistory, keg=keg, isCurrentKegHistory=True)
-        kegHistory.isCurrentKegHistory = False
-        kegHistory.closingDate = timezone.now()
-        kegHistory.save()
-        keg.is_active = False
-        keg.save()
-        if keg.pinte:
-            keg.pinte.is_active = False
-            keg.pinte.save()
-        if keg.demi:
-            keg.demi.is_active = False
-            keg.demi.save()
-        if keg.galopin:
-            keg.galopin.is_active = False
-            keg.galopin.save()
-        messages.success(request, "Le fût a bien été fermé.")
-    else:
-        messages.error(request, "Ce fût n'est pas percuté.")
-    return redirect(reverse('gestion:kegsList'))
-
-@active_required
-@login_required
-@permission_required('gestion.view_keg')
-def kegsList(request):
-    """
-    Display the list of :class:`kegs <gestion.models.Keg>`.
-    """
-    kegs_active = KegHistory.objects.filter(isCurrentKegHistory=True)
-    ids_actives = kegs_active.values('keg__id')
-    kegs_inactive = Keg.objects.exclude(id__in = ids_actives)
-    return render(request, "gestion/kegs_list.html", {"kegs_active": kegs_active, "kegs_inactive": kegs_inactive})
-
-@active_required
-@login_required
-@permission_required('gestion.view_keghistory')
-def kegH(request, pk):
-    """
-    Display the :class:`history <gestion.models.KegHistory>` of requested :class:`gestion.models.Keg`.
-    """
-    keg = get_object_or_404(Keg, pk=pk)
-    kegHistory = KegHistory.objects.filter(keg=keg).order_by('-openingDate')
-    return render(request, "gestion/kegh.html", {"keg": keg, "kegHistory": kegHistory})
-
-class KegActiveAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
-    """
-    Autocomplete view for active :class:`kegs <gestion.models.Keg>`.
-    """
-    permissions = ('gestion.close_keg', 'gestion.view_keg')
-    def get_queryset(self):
-        qs = Keg.objects.filter(is_active = True)
-        if self.q:
-            qs = qs.filter(name__icontains=self.q)
-        return qs
-
-class KegPositiveAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QuerySetView):
-    """
-    Autocomplete view for :class:`kegs <gestion.models.Keg>` with positive stockHold.
-    """
-    permissions = ('gestion.open_keg', 'gestion.view_keg')
-    def get_queryset(self):
-        qs = Keg.objects.filter(stockHold__gt = 0)
-        if self.q:
-            qs = qs.filter(name__icontains=self.q)
-        return qs
-
 ########## Menus ##########
 
 @active_required
@@ -991,11 +589,8 @@ def ranking(request):
     bestBuyers = User.objects.order_by('-profile__debit')[:25]
     bestDrinkers = User.objects.order_by('-profile__alcohol')[:25]
     form = SearchProductForm(request.POST or None)
-    if(form.is_valid()):
-        product_ranking = form.cleaned_data['product'].ranking
-    else:
-        product_ranking = None
-    return render(request, "gestion/ranking.html", {"bestBuyers": bestBuyers, "bestDrinkers": bestDrinkers, "product_ranking": product_ranking, "form": form})
+    product_ranking = form.cleaned_data['product'].ranking if form.is_valid() else None
+    return render(request, "gestion/ranking.html", {"bestBuyers": bestBuyers, "bestDrinkers": bestDrinkers, "product_ranking": product_ranking, "show_product_ranking": form.is_bound, "form": form})
 
 @active_required
 @login_required
@@ -1051,7 +646,7 @@ def gen_releve(request):
         reloads = Reload.objects.filter(date__gte=begin, date__lte=end).order_by('-date')
         refunds = Refund.objects.filter(date__gte=begin, date__lte=end).order_by('-date')
         cotisations = CotisationHistory.objects.filter(paymentDate__gte=begin, paymentDate__lte=end).order_by('-paymentDate')
-        totals = {"Espèces": 0, "Lydia": 0, "Chèque": 0}
+        totals = {"Espèces": 0, "Lydia": 0}
         for entries, get_pm in (
             (consumptions, lambda x: x.paymentMethod),
             (menus, lambda x: x.paymentMethod),
@@ -1065,9 +660,9 @@ def gen_releve(request):
         # Refunds are given in cash
         for refund in refunds:
             totals["Espèces"] -= refund.amount
-        value_especes, value_lydia, value_cheque = totals["Espèces"], totals["Lydia"], totals["Chèque"]
+        value_especes, value_lydia = totals["Espèces"], totals["Lydia"]
         now = timezone.now()
-        return render_to_pdf(request, 'gestion/releve.tex', {"consumptions": consumptions, "menus": menus, "reloads": reloads, "refunds": refunds, "cotisations": cotisations, "begin": begin, "end": end, "now": now, "value_especes": value_especes, "value_lydia": value_lydia, "value_cheque": value_cheque}, filename="releve.pdf")
+        return render_to_pdf(request, 'gestion/releve.tex', {"consumptions": consumptions, "menus": menus, "reloads": reloads, "refunds": refunds, "cotisations": cotisations, "begin": begin, "end": end, "now": now, "value_especes": value_especes, "value_lydia": value_lydia}, filename="releve.pdf")
     else:
         return render(request, "form.html", {"form": form, "form_title": "Relevé de caisse", "form_p": "Toutes les opérations entre deux dates, au format PDF.", "form_button": "Générer le PDF", "form_button_icon": "file-pdf"})
 
@@ -1184,21 +779,6 @@ class CategoriesAutocomplete(AutocompleteAccessMixin, autocomplete.Select2QueryS
         if self.q:
             qs = qs.filter(name__icontains=self.q)
         return qs
-
-########## Compute price ##########
-
-@active_required
-@login_required
-def compute_price_view(request):
-    form = ComputePriceForm(request.POST or None)
-    if form.is_valid():
-        price_profile = form.cleaned_data["price_profile"]
-        price = compute_price(form.cleaned_data["price"], price_profile.a, price_profile.b, price_profile.c, price_profile.alpha)
-        form_p = "Le prix est " + str(ceil(100*price)/100) + " € (arrondi au centième) ou " + str(ceil(10*price)/10) + " € (arrondi au dixième)."
-    else:
-        form_p = ""
-    return render(request, "form.html", {"form": form, "form_title": "Calcul de prix", "form_button": "Calculer", "form_button_icon": "calculator", "form_p": form_p})
-
 
 @active_required
 @login_required

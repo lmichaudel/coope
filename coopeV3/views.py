@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User, Group
 
 from preferences.models import GeneralPreferences, PaymentMethod, Cotisation
-from gestion.models import Keg, ConsumptionHistory, Category, Product, Menu
+from gestion.models import ConsumptionHistory, Category, Product, Menu
 from users.models import School, Profile
 
 
@@ -19,7 +19,7 @@ def home(request):
     their profile, anonymous visitors on the login page.
     """
     if request.user.is_authenticated:
-        if any(request.user.has_perm(perm) for perm in ('gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.add_refund')):
+        if any(request.user.has_perm(perm) for perm in ('gestion.add_consumptionhistory', 'gestion.add_reload', 'gestion.delete_reload')):
             return redirect(reverse('gestion:manage'))
         return redirect(reverse('users:profile', kwargs={'pk': request.user.pk}))
     return redirect(reverse('users:login'))
@@ -59,7 +59,6 @@ def stats(request):
     categories_shown = Category.objects.exclude(order=0)
     products = Product.objects.all()
     active_products = Product.objects.filter(is_active=True)
-    active_kegs = Keg.objects.filter(is_active=True)
     sum_positive_balance = sum([x.profile.balance for x in users if x.profile.balance > 0])
     sum_balance = sum([x.profile.balance for x in users])
     schools = School.objects.all()
@@ -79,7 +78,6 @@ def stats(request):
         "categories_shown": categories_shown,
         "products": products,
         "active_products": active_products,
-        "active_kegs": active_kegs,
         "sum_positive_balance": sum_positive_balance,
         "sum_balance": sum_balance,
         "schools": schools,
