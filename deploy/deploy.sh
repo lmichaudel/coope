@@ -6,7 +6,8 @@
 #
 # Prerequisites: the commit is pushed to origin/master, `make test` and `make check` pass,
 # and the ?v= of every changed static file is bumped in the templates (browser cache).
-# Env: COOPE_SSH (default "lmichaudel@10.70.0.61"), COOPE_SSH_KEY (default ~/.ssh/rezo/id_ed25519).
+# Env: COOPE_SSH (default "lmichaudel@10.70.0.61"), COOPE_SSH_KEY (default ~/.ssh/rezo/id_ed25519),
+# COOPE_SSH_JUMP (default "foreuse.rennes": 10.70.0.61 is reached through this jump host; empty = direct).
 set -euo pipefail
 
 MIGRATE=0
@@ -18,6 +19,9 @@ esac
 
 SSH_TARGET="${COOPE_SSH:-lmichaudel@10.70.0.61}"
 SSH_KEY="${COOPE_SSH_KEY:-$HOME/.ssh/rezo/id_ed25519}"
+SSH_JUMP="${COOPE_SSH_JUMP-foreuse.rennes}"
+SSH_OPTS=(-i "$SSH_KEY")
+if [ -n "$SSH_JUMP" ]; then SSH_OPTS+=(-J "$SSH_JUMP"); fi
 
 # Never deploy something that is not on origin/master.
 git fetch -q origin master
@@ -27,7 +31,7 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ] || [ "$(git rev-parse
 fi
 echo "Déploiement de $(git log --oneline -1)"
 
-ssh -i "$SSH_KEY" "$SSH_TARGET" "MIGRATE=$MIGRATE bash -s" <<'REMOTE'
+ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "MIGRATE=$MIGRATE bash -s" <<'REMOTE'
 set -euo pipefail
 cd /var/www/coopeV4
 PY="sudo -u www-data ./venv/bin/python"

@@ -14,7 +14,8 @@ Depuis le 07/12/2026 la prod tourne sur `master` (`/var/www/coopeV4`). Pour livr
    sinon les téléphones gardent l'ancienne version en cache.
 3. Commit sur `master` et `git push origin master` (pas de branche ni de PR).
 4. `deploy/deploy.sh` depuis la machine de dev (clé SSH `~/.ssh/rezo/id_ed25519`, compte sudo sur
-   10.70.0.61). Le script refuse si le dépôt local n'est pas identique à `origin/master`, puis sur le
+   10.70.0.61, joint par le rebond `ssh -J foreuse.rennes` ; `COOPE_SSH_JUMP=` pour une connexion
+   directe). Le script refuse si le dépôt local n'est pas identique à `origin/master`, puis sur le
    serveur : sauvegarde de la base (`/usr/local/sbin/coope-backup`, dans `/var/backups/coope/daily`),
    `git pull --ff-only`, vérification des migrations, `collectstatic`, redémarrage de
    `coope-gunicorn`, contrôle que `/users/login` répond 200. Il affiche le commit précédent pour un
