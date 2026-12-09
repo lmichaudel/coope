@@ -92,18 +92,6 @@
 		setTimeout(function () { toast.remove(); }, kind === "error" ? 7000 : 4000);
 		toast.addEventListener("click", function () { toast.remove(); });
 	};
-	// A toast kept across a page reload (used after an order)
-	try {
-		var pending = sessionStorage.getItem("coope-toast");
-		if (pending) {
-			sessionStorage.removeItem("coope-toast");
-			pending = JSON.parse(pending);
-			window.coopeToast(pending.message, pending.kind);
-		}
-	} catch (e) { /* storage unavailable */ }
-	window.coopeToastAfterReload = function (message, kind) {
-		try { sessionStorage.setItem("coope-toast", JSON.stringify({message: message, kind: kind})); } catch (e) { /* ignore */ }
-	};
 	// Select2 (django-autocomplete-light): focus the search field once the dropdown is shown.
 	// Select2 4.0.13 focuses it before the dropdown is attached, then again in a setTimeout: on phones
 	// (iOS in particular) a focus outside the tap does not open the keyboard. ``select2:open`` is

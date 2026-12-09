@@ -112,12 +112,18 @@
 		// the bar button needs a client, but stays usable when the balance is short: it then opens the
 		// detail to add a reload
 		$("#cart-validate").prop("disabled", sending || !state.userId || (!all.length && !state.reload));
-		// quantity badges on the product buttons
-		$(".pos-item__count").remove();
+		// quantity badge and minus button on the items in the cart
+		$(".pos-item__count, .pos-item__minus").remove();
+		$(".pos-cell").removeClass("is-in-cart");
 		[["product", state.products], ["menu", state.menus], ["cotisation", state.cotisations]].forEach(function (pair) {
 			pair[1].forEach(function (l) {
 				if (l.quantity > 0) {
-					$('.pos-item[data-kind="' + pair[0] + '"][data-pk="' + l.pk + '"]').append($('<span class="pos-item__count"></span>').text(l.quantity));
+					$('.pos-item[data-kind="' + pair[0] + '"][data-pk="' + l.pk + '"]').parent(".pos-cell").addClass("is-in-cart").append(
+						$('<span class="pos-item__count"></span>').text(l.quantity),
+						$('<button type="button" class="pos-item__minus">−</button>')
+							.attr("aria-label", "Retirer : " + l.name)
+							.attr("data-kind", pair[0]).attr("data-pk", l.pk)
+					);
 				}
 			});
 		});
@@ -141,15 +147,41 @@
 			amount: parseFloat($button.data("amount"))
 		};
 	}
+	function bump(element) {
+		var $cell = $(element).closest(".pos-cell");
+		$cell.removeClass("is-bumped");
+		void $cell[0].offsetWidth;
+		$cell.addClass("is-bumped");
+	}
 	$(".pos-item").on("click", function () {
 		var $button = $(this);
-		$button.removeClass("is-bumped");
-		void this.offsetWidth;
-		$button.addClass("is-bumped");
+		bump(this);
 		addItem($button.data("kind"), itemFromButton($button), 1);
 	});
 
-	// product picked in the search field
+	$(".pos-grid").on("click", ".pos-item__minus", function () {
+		bump(this);
+		var kind = $(this).data("kind"), pk = parseInt($(this).data("pk"), 10);
+		var list = kind + "s";
+		var index = state[list].findIndex(function (line) { return line.pk === pk; });
+		if (index >= 0) {
+			setQuantity({list: list, index: index}, state[list][index].quantity - 1);
+		}
+	});
+
+	// product picked in the search field. On iOS, the keyboard opened for the search scrolls the page
+	// down: once the dropdown is closed (product picked or not), go back to where the page was.
+	var scrollBeforeSearch = null;
+	$("#id_product").on("select2:opening", function () {
+		scrollBeforeSearch = window.scrollY;
+	}).on("select2:close", function () {
+		if (scrollBeforeSearch === null) { return; }
+		var y = scrollBeforeSearch;
+		scrollBeforeSearch = null;
+		window.scrollTo(0, y);
+		// iOS scrolls again while the keyboard goes away
+		setTimeout(function () { window.scrollTo(0, y); }, 350);
+	});
 	$("#id_product").on("change", function () {
 		var pk = parseInt($(this).val(), 10);
 		if (!pk) { return; }
@@ -284,8 +316,13 @@
 				setSending(false);
 				return;
 			}
-			window.coopeToastAfterReload(data, "success");
-			window.location.reload();
+			// ready for the next client, without reloading the page
+			toast(data, "success");
+			clearCart();
+			openSheet(false);
+			$("#id_client").val(null).trigger("change");
+			setSending(false);
+			$("html, body").animate({scrollTop: 0}, 200);
 		}).fail(function () {
 			toast("La transaction n'a pas pu être enregistrée. Contactez le trésorier ou le président.", "error");
 			setSending(false);

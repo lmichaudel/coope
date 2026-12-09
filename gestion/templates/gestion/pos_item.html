@@ -1,5 +1,7 @@
+<div class="pos-cell">
 <button type="button" class="pos-item{% if item.kind == 'menu' %} pos-item--menu{% endif %}{% if item.kind == 'cotisation' %} pos-item--cotisation{% endif %}" data-kind="{{ item.kind }}" data-pk="{{ item.pk }}" data-name="{{ item.name }}" data-amount="{{ item.amount|stringformat:'s' }}"{% if item.detail %} title="{{ item.detail }}"{% endif %}>
 	<span>{{ item.name }}</span>
 	<span class="pos-item__price">{{ item.amount|floatformat:2 }} €</span>
 	{% if item.adherent %}<i class="fa fa-beer pos-item__flag pos-adh" title="Alcool : réservé aux adhérents" aria-label="Alcool : réservé aux adhérents"></i>{% endif %}
 </button>
+</div>

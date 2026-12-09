@@ -513,6 +513,11 @@ td.actions .btn + .btn, td.actions form + .btn, td.actions .btn + form, td.actio
 }
 .toast--success i { color: #4ade80; }
 .toast--error { background: #7f1d1d; }
+/* cash register: toasts at the bottom, above the cart bar, so that they never cover the client field */
+body.has-cart .toast-zone { top: auto; bottom: calc(var(--bottomnav-h) + var(--safe-bottom) + 84px); }
+@media (min-width: 900px) {
+	body.has-cart .toast-zone { bottom: 1.5rem; }
+}
 
 /* ------------------------------------------------------------------ footer */
 .site-footer { background: var(--dark); color: #c9c9d1; padding: 2rem 1rem calc(2rem + var(--safe-bottom)); font-size: .9rem; }
@@ -554,18 +559,32 @@ td.actions .btn + .btn, td.actions form + .btn, td.actions .btn + form, td.actio
 	font-weight: 650; font-size: .95rem; line-height: 1.25;
 }
 .pos-item:hover { background: var(--surface); border-color: #c9c9d1; }
-.pos-item:active { transform: scale(.97); background: var(--surface-2); }
+.pos-item:active { background: var(--surface-2); }
 .pos-item__price { font-weight: 600; font-size: .85rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .pos-item__flag { position: absolute; top: 8px; right: 9px; z-index: 0; font-size: .8rem; }
 /* a long name may run over the flag: the text stays on top */
 .pos-item > span { position: relative; z-index: 1; }
 .pos-adh { color: #b58500; }
+/* the cell holds the tile plus, once the item is in the cart, its count badge and a minus button
+   (siblings of the tile: a button cannot hold another button) */
+.pos-cell { position: relative; display: grid; min-width: 0; }
+/* the press and bump animations move the whole cell, so that the badge and the minus button follow the tile */
+.pos-cell:has(> .pos-item:active, > .pos-item__minus:active) { transform: scale(.97); }
 .pos-item__count {
 	position: absolute; top: -7px; right: -7px; z-index: 2; min-width: 24px; height: 24px; padding: 0 6px;
 	border-radius: 999px; background: var(--ink); color: #fff; font-size: .75rem; font-weight: 700;
+	display: inline-flex; align-items: center; justify-content: center; pointer-events: none;
+}
+.pos-item__minus {
+	position: absolute; right: 7px; bottom: 7px; z-index: 2; width: 32px; height: 32px; min-height: 0; padding: 0;
+	border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+	font-size: 1.1rem; font-weight: 700; line-height: 1;
 	display: inline-flex; align-items: center; justify-content: center;
 }
-.pos-item.is-bumped { animation: bump .25s ease; }
+.pos-cell.is-in-cart .pos-item__flag { right: 24px; } /* clear of the count badge */
+.pos-item__minus:hover { border-color: #c9c9d1; }
+.pos-item__minus:active { background: var(--line); }
+.pos-cell.is-bumped { animation: bump .25s ease; }
 @keyframes bump { 50% { transform: scale(.94); } }
 .pos-legend { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .8rem; color: var(--ink-2); margin: 0 .25rem 1rem; }
 .pos-legend span { display: inline-flex; align-items: center; gap: .35rem; }
